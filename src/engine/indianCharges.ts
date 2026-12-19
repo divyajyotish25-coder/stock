@@ -12,7 +12,8 @@ export function calculateIndianCharges(
   buyPrice: number,
   sellPrice: number,
   quantity: number,
-  productType: ProductType
+  productType: ProductType,
+  brokerageMode: 'discount_mis' | 'zero_brokerage' = 'discount_mis'
 ): IndianChargeBreakdown {
   const safeQty = Math.max(0, quantity);
   const buyValue = Math.max(0, buyPrice) * safeQty;
@@ -38,9 +39,13 @@ export function calculateIndianCharges(
   let stampDuty = 0;
 
   if (productType === 'MIS') {
-    const buyBrok = buyValue > 0 ? Math.min(20, buyValue * 0.0003) : 0;
-    const sellBrok = sellValue > 0 ? Math.min(20, sellValue * 0.0003) : 0;
-    brokerage = buyBrok + sellBrok;
+    if (brokerageMode === 'zero_brokerage') {
+      brokerage = 0;
+    } else {
+      const buyBrok = buyValue > 0 ? Math.min(20, buyValue * 0.0003) : 0;
+      const sellBrok = sellValue > 0 ? Math.min(20, sellValue * 0.0003) : 0;
+      brokerage = buyBrok + sellBrok;
+    }
     stt = sellValue * 0.00025;
     stampDuty = buyValue * 0.00003;
   } else {

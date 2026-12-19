@@ -14,12 +14,19 @@ export type StrategyKey =
   | 'bollinger'
   | 'cpr';
 
+export type AssetClass = 'nse' | 'commodity' | 'forex' | 'crypto';
+export type QuoteCurrency = 'INR' | 'USD' | 'JPY';
+export type BrokerageMode = 'discount_mis' | 'zero_brokerage';
+
 export interface NseInstrument {
   symbol: string;
   shortName: string;
   name: string;
   sector: string;
   isIndex: boolean;
+  assetClass?: AssetClass;
+  currency?: QuoteCurrency;
+  decimals?: number;
   tickSize: number;
   basePrice: number;
   typicalVolPct: number;
@@ -40,6 +47,9 @@ export interface LiveQuote {
   shortName: string;
   name: string;
   sector: string;
+  assetClass?: AssetClass;
+  currency?: QuoteCurrency;
+  decimals?: number;
   price: number;
   previousClose: number;
   change: number;
@@ -144,6 +154,7 @@ export interface RiskConfig {
   requireVolumeConfirmation: boolean; // Require RVOL >= 1.1
   autoSquareOffMis: boolean; // Enforce 3:15 PM IST square-off for MIS
   slippageBps: number; // Realistic execution slippage in basis points (e.g., 4 bps = 0.04%)
+  brokerageMode?: BrokerageMode; // 'discount_mis' (₹20/order) vs 'zero_brokerage' (₹0 brok, taxes still apply)
 }
 
 export interface OpenPosition {

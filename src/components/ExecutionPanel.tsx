@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { Shield, TrendingDown, TrendingUp } from 'lucide-react';
 import { calculateIndianCharges, formatInr } from '../engine/indianCharges';
+import { formatInstrumentPrice } from '../engine/nseCatalog';
 import { computePositionPlan } from '../engine/strategyEngine';
 import type {
   EnsembleDecision,
@@ -62,8 +63,8 @@ export const ExecutionPanel: React.FC<ExecutionPanelProps> = ({
 
   const estCharges = useMemo(() => {
     const p = currentPrice || instrument.basePrice;
-    return calculateIndianCharges(p, p, effectiveQty, risk.productType).totalCharges;
-  }, [currentPrice, instrument.basePrice, effectiveQty, risk.productType]);
+    return calculateIndianCharges(p, p, effectiveQty, risk.productType, risk.brokerageMode).totalCharges;
+  }, [currentPrice, instrument.basePrice, effectiveQty, risk.productType, risk.brokerageMode]);
 
   const totalPnl = realizedPnl + unrealizedPnl;
   const totalRoi = startingCapital > 0 ? (totalPnl / startingCapital) * 100 : 0;
@@ -240,18 +241,20 @@ export const ExecutionPanel: React.FC<ExecutionPanelProps> = ({
           <div className="grid grid-cols-2 gap-2 bg-[#0B0F17] border border-[#222D40] rounded p-2.5 font-mono tabular-nums text-[11px]">
             <div>
               <span className="text-slate-500 font-sans block">ATR Stop-Loss</span>
-              <span className="text-rose-400 font-semibold">₹{autoPlan.stopLoss.toFixed(2)}</span>
+              <span className="text-rose-400 font-semibold">{formatInstrumentPrice(autoPlan.stopLoss, instrument)}</span>
             </div>
             <div>
               <span className="text-slate-500 font-sans block">Target (1:{risk.takeProfitRr})</span>
-              <span className="text-emerald-400 font-semibold">₹{autoPlan.targetPrice.toFixed(2)}</span>
+              <span className="text-emerald-400 font-semibold">{formatInstrumentPrice(autoPlan.targetPrice, instrument)}</span>
             </div>
             <div>
               <span className="text-slate-500 font-sans block">Max Risk ({risk.riskPerTradePct}%)</span>
               <span className="text-slate-200">{formatInr(autoPlan.riskAmount)}</span>
             </div>
             <div>
-              <span className="text-slate-500 font-sans block">Est. NSE Charges</span>
+              <span className="text-slate-500 font-sans block">
+                {risk.brokerageMode === 'zero_brokerage' ? 'Est. Taxes (₹0 Brok)' : 'Est. NSE Charges'}
+              </span>
               <span className="text-amber-300">₹{estCharges.toFixed(2)}</span>
             </div>
           </div>

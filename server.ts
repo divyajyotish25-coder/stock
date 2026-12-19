@@ -3,8 +3,8 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import dotenv from 'dotenv';
 import { classifyNewsHeadline, isNoiseHeadline } from './src/engine/newsEngine.ts';
-import { NSE_INSTRUMENTS, NSE_SYMBOL_MAP } from './src/engine/nseCatalog.ts';
-import type { Candle, LiveQuote, MarketNewsItem, Timeframe } from './src/types/market.ts';
+import { inferAssetClass, NSE_INSTRUMENTS, NSE_SYMBOL_MAP } from './src/engine/nseCatalog.ts';
+import type { Candle, LiveQuote, MarketNewsItem, NseInstrument, Timeframe } from './src/types/market.ts';
 
 dotenv.config();
 
@@ -52,6 +52,76 @@ function isValidIsoDate(val: string): boolean {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(val)) return false;
   const d = new Date(`${val}T00:00:00Z`);
   return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === val;
+}
+
+const CUSTOM_SYMBOL_RE = /^[A-Z0-9^=.-]{1,20}$/;
+
+function isAllowedMarketSymbol(sym: string): boolean {
+  return Boolean(NSE_SYMBOL_MAP[sym]) || CUSTOM_SYMBOL_RE.test(sym);
+}
+
+function getPriceDecimals(sym: string, metaCurrency?: string): number {
+  const known = NSE_SYMBOL_MAP[sym];
+  if (known?.decimals !== undefined) return known.decimals;
+  if (sym.endsWith('=X')) return sym.includes('INR') || sym.includes('JPY') ? 3 : 4;
+  if (sym === 'NG=F' || sym === 'SI=F') return 3;
+  if (metaCurrency === 'USD' && sym.endsWith('=F')) return 2;
+  return 2;
+}
+
+function getQuoteCurrency(sym: string, metaCurrency?: unknown): 'INR' | 'USD' | 'JPY' {
+  const known = NSE_SYMBOL_MAP[sym];
+  if (known?.currency) return known.currency;
+  if (metaCurrency === 'USD') return 'USD';
+  if (metaCurrency === 'JPY') return 'JPY';
+  if (metaCurrency === 'INR') return 'INR';
+  if (sym.endsWith('.NS') || sym.endsWith('.BO') || sym.startsWith('^NSE') || sym === 'INR=X') {
+    return 'INR';
+  }
+  return 'USD';
+}
+
+function resolveInstrument(symbol: string, meta?: Record<string, unknown>): NseInstrument {
+  const known = NSE_SYMBOL_MAP[symbol];
+  if (known) return known;
+  const assetClass = inferAssetClass(symbol);
+  const currency = getQuoteCurrency(symbol, meta?.currency);
+  const decimals = getPriceDecimals(symbol, currency);
+  const shortName =
+    symbol
+      .replace(/\.(NS|BO)$/i, '')
+      .replace(/=X$/i, '')
+      .replace(/=F$/i, '') || symbol;
+  const metaName =
+    typeof meta?.longName === 'string'
+      ? meta.longName
+      : typeof meta?.shortName === 'string'
+        ? meta.shortName
+        : shortName;
+  const sector =
+    assetClass === 'commodity'
+      ? 'Commodities'
+      : assetClass === 'forex'
+        ? 'Forex'
+        : assetClass === 'crypto'
+          ? 'Crypto (24×7)'
+          : typeof meta?.exchangeName === 'string'
+            ? meta.exchangeName
+            : 'Custom Stock';
+  return {
+    symbol,
+    shortName,
+    name: metaName,
+    sector,
+    isIndex: symbol.startsWith('^'),
+    assetClass,
+    currency,
+    decimals,
+    tickSize: Number((10 ** -decimals).toFixed(decimals)),
+    basePrice: typeof meta?.regularMarketPrice === 'number' && meta.regularMarketPrice > 0 ? meta.regularMarketPrice : 100,
+    typicalVolPct: 1.5,
+    beginnerNote: `Custom watchlist symbol (${sector}). Live price & candles pulled from Yahoo Finance.`,
+  };
 }
 
 function getSafeKeepAliveTarget(): string | null {
@@ -157,8 +227,9 @@ function generateRealisticNseCandles(symbol: string, timeframe: Timeframe, count
 }
 
 async function fetchYahooChart(symbol: string, interval: string, range: string): Promise<{ candles: Candle[]; meta: Record<string, unknown> } | null> {
-  // Strictly allowlisted symbol & hardcoded Yahoo Finance host to prevent SSRF
-  if (!NSE_SYMBOL_MAP[symbol]) return null;
+  // Strictly validated symbol & hardcoded Yahoo Finance host to prevent SSRF
+  if (!isAllowedMarketSymbol(symbol)) return null;
+  const decimals = getPriceDecimals(symbol);
   const encodedSymbol = encodeURIComponent(symbol);
   const hosts = ['query1.finance.yahoo.com', 'query2.finance.yahoo.com'];
 
@@ -223,10 +294,10 @@ async function fetchYahooChart(symbol: string, interval: string, range: string):
         ) {
           candles.push({
             time: ts,
-            open: Number(o.toFixed(2)),
-            high: Number(h.toFixed(2)),
-            low: Number(l.toFixed(2)),
-            close: Number(c.toFixed(2)),
+            open: Number(o.toFixed(decimals)),
+            high: Number(h.toFixed(decimals)),
+            low: Number(l.toFixed(decimals)),
+            close: Number(c.toFixed(decimals)),
             volume: Math.max(0, Math.round(typeof v === 'number' && Number.isFinite(v) ? v : 0)),
           });
           prevTime = ts;
@@ -336,7 +407,8 @@ async function fetchYahooHistoryRange(
   period1: number,
   period2: number
 ): Promise<Candle[] | null> {
-  if (!NSE_SYMBOL_MAP[symbol]) return null;
+  if (!isAllowedMarketSymbol(symbol)) return null;
+  const decimals = getPriceDecimals(symbol);
   const encodedSymbol = encodeURIComponent(symbol);
   const hosts = ['query1.finance.yahoo.com', 'query2.finance.yahoo.com'];
 
@@ -396,10 +468,10 @@ async function fetchYahooHistoryRange(
         ) {
           candles.push({
             time: ts,
-            open: Number(o.toFixed(2)),
-            high: Number(h.toFixed(2)),
-            low: Number(l.toFixed(2)),
-            close: Number(c.toFixed(2)),
+            open: Number(o.toFixed(decimals)),
+            high: Number(h.toFixed(decimals)),
+            low: Number(l.toFixed(decimals)),
+            close: Number(c.toFixed(decimals)),
             volume: Math.max(0, Math.round(typeof v === 'number' && Number.isFinite(v) ? v : 0)),
           });
           prevTime = ts;
@@ -447,8 +519,9 @@ async function getQuoteForSymbol(symbol: string): Promise<LiveQuote> {
     return cached.data;
   }
 
-  const inst = NSE_SYMBOL_MAP[symbol];
   const { candles, source, meta } = await getCandlesForSymbol(symbol, '5m', '5d');
+  const inst = resolveInstrument(symbol, meta);
+  const decimals = getPriceDecimals(symbol, inst.currency);
   const last = candles[candles.length - 1];
 
   // Find the prior IST trading day's final close for accurate daily % change
@@ -490,7 +563,7 @@ async function getQuoteForSymbol(symbol: string): Promise<LiveQuote> {
       ? meta.regularMarketVolume
       : activeSession.reduce((acc, c) => acc + c.volume, 0);
 
-  const change = Number((metaPrice - sessionPrevClose).toFixed(2));
+  const change = Number((metaPrice - sessionPrevClose).toFixed(decimals));
   const changePct = sessionPrevClose > 0 ? Number(((change / sessionPrevClose) * 100).toFixed(2)) : 0;
 
   const quote: LiveQuote = {
@@ -498,12 +571,15 @@ async function getQuoteForSymbol(symbol: string): Promise<LiveQuote> {
     shortName: inst.shortName,
     name: inst.name,
     sector: inst.sector,
-    price: Number(metaPrice.toFixed(2)),
-    previousClose: Number(sessionPrevClose.toFixed(2)),
+    assetClass: inst.assetClass ?? inferAssetClass(inst.symbol),
+    currency: inst.currency ?? getQuoteCurrency(inst.symbol, meta.currency),
+    decimals,
+    price: Number(metaPrice.toFixed(decimals)),
+    previousClose: Number(sessionPrevClose.toFixed(decimals)),
     change,
     changePct,
-    dayHigh: Number(dayHigh.toFixed(2)),
-    dayLow: Number(dayLow.toFixed(2)),
+    dayHigh: Number(dayHigh.toFixed(decimals)),
+    dayLow: Number(dayLow.toFixed(decimals)),
     volume: Math.round(totalVolume),
     source,
     updatedAt: Date.now(),
@@ -513,12 +589,16 @@ async function getQuoteForSymbol(symbol: string): Promise<LiveQuote> {
   return quote;
 }
 
-async function fetchQuotesInBatches(): Promise<LiveQuote[]> {
+async function fetchQuotesInBatches(symbols?: string[]): Promise<LiveQuote[]> {
+  const list =
+    symbols && symbols.length > 0
+      ? symbols.slice(0, 40)
+      : NSE_INSTRUMENTS.map((i) => i.symbol);
   const results: LiveQuote[] = [];
-  const batchSize = 3;
-  for (let i = 0; i < NSE_INSTRUMENTS.length; i += batchSize) {
-    const chunk = NSE_INSTRUMENTS.slice(i, i + batchSize);
-    const chunkQuotes = await Promise.all(chunk.map((inst) => getQuoteForSymbol(inst.symbol)));
+  const batchSize = 4;
+  for (let i = 0; i < list.length; i += batchSize) {
+    const chunk = list.slice(i, i + batchSize);
+    const chunkQuotes = await Promise.all(chunk.map((sym) => getQuoteForSymbol(sym)));
     results.push(...chunkQuotes);
   }
   return results;
@@ -625,28 +705,107 @@ async function startServer() {
     res.json(getIndianMarketStatus());
   });
 
-  app.get('/api/market/quotes', async (_req, res) => {
+  // Live Yahoo Finance Symbol Search for dynamic Watchlist additions (SSRF-safe hardcoded host)
+  app.get('/api/market/search', async (req, res) => {
+    const q = typeof req.query.q === 'string' ? req.query.q.trim() : '';
+    if (q.length < 2 || q.length > 40) {
+      res.json({ results: [] });
+      return;
+    }
     try {
-      const results = await fetchQuotesInBatches();
+      const url = `https://query1.finance.yahoo.com/v1/finance/search?q=${encodeURIComponent(q)}&quotesCount=10&newsCount=0`;
+      const response = await fetch(url, {
+        headers: { 'User-Agent': 'Mozilla/5.0', Accept: 'application/json' },
+        signal: AbortSignal.timeout(5500),
+      });
+      if (!response.ok) {
+        res.json({ results: [] });
+        return;
+      }
+      const json = (await response.json()) as {
+        quotes?: Array<{
+          symbol?: string;
+          shortname?: string;
+          longname?: string;
+          exchange?: string;
+          quoteType?: string;
+        }>;
+      };
+      const results = (json.quotes ?? [])
+        .filter((item) => item.symbol && isAllowedMarketSymbol(item.symbol.toUpperCase()))
+        .slice(0, 10)
+        .map((item) => {
+          const sym = (item.symbol as string).toUpperCase();
+          const assetClass = inferAssetClass(sym);
+          const currency = getQuoteCurrency(sym);
+          const decimals = getPriceDecimals(sym, currency);
+          const shortName =
+            sym.replace(/\.(NS|BO)$/i, '').replace(/=X$/i, '').replace(/=F$/i, '') || sym;
+          return {
+            symbol: sym,
+            shortName,
+            name: item.longname || item.shortname || shortName,
+            sector:
+              assetClass === 'commodity'
+                ? 'Commodities'
+                : assetClass === 'forex'
+                  ? 'Forex'
+                  : assetClass === 'crypto'
+                    ? 'Crypto (24×7)'
+                    : item.exchange === 'NSI'
+                      ? 'NSE Equity'
+                      : item.exchange === 'BSE'
+                        ? 'BSE Equity'
+                        : item.exchange || 'Global Market',
+            exchange: item.exchange || '',
+            quoteType: item.quoteType || 'EQUITY',
+            assetClass,
+            currency,
+            decimals,
+            isIndex: sym.startsWith('^'),
+            tickSize: Number((10 ** -decimals).toFixed(decimals)),
+          };
+        });
+      res.json({ results });
+    } catch {
+      res.json({ results: [] });
+    }
+  });
+
+  app.get('/api/market/quotes', async (req, res) => {
+    try {
+      const rawSymbols = typeof req.query.symbols === 'string' ? req.query.symbols.trim() : '';
+      let requestedSymbols: string[] | undefined;
+      if (rawSymbols) {
+        const parsed = rawSymbols
+          .split(',')
+          .map((s) => s.trim().toUpperCase())
+          .filter((s) => isAllowedMarketSymbol(s));
+        if (parsed.length > 0) {
+          requestedSymbols = Array.from(new Set(parsed)).slice(0, 40);
+        }
+      }
+      const results = await fetchQuotesInBatches(requestedSymbols);
       const liveCount = results.filter((q) => q.source === 'live').length;
       res.json({
         quotes: results,
         source: liveCount > 0 ? 'live' : 'simulated',
         liveCount,
+        totalCount: results.length,
         marketStatus: getIndianMarketStatus(),
       });
     } catch {
-      res.status(500).json({ error: 'Unable to fetch NSE quotes right now.' });
+      res.status(500).json({ error: 'Unable to fetch market quotes right now.' });
     }
   });
 
   app.get('/api/market/candles', async (req, res) => {
-    const rawSymbol = typeof req.query.symbol === 'string' ? req.query.symbol.trim() : '^NSEI';
+    const rawSymbol = typeof req.query.symbol === 'string' ? req.query.symbol.trim().toUpperCase() : '^NSEI';
     const rawInterval = typeof req.query.interval === 'string' ? req.query.interval.trim() : '5m';
     const rawRange = typeof req.query.range === 'string' ? req.query.range.trim() : undefined;
 
-    if (!NSE_SYMBOL_MAP[rawSymbol]) {
-      res.status(400).json({ error: 'Unsupported NSE symbol requested.' });
+    if (!isAllowedMarketSymbol(rawSymbol)) {
+      res.status(400).json({ error: 'Unsupported market symbol requested.' });
       return;
     }
 
@@ -668,22 +827,22 @@ async function startServer() {
         timeframe,
         source: data.source,
         candles: data.candles,
-        instrument: NSE_SYMBOL_MAP[rawSymbol],
+        instrument: resolveInstrument(rawSymbol, data.meta),
       });
     } catch {
-      res.status(500).json({ error: 'Unable to fetch NSE historical candles.' });
+      res.status(500).json({ error: 'Unable to fetch historical candles.' });
     }
   });
 
   // Historical Date-Range endpoint for Blind Replay Playground
   app.get('/api/market/history', async (req, res) => {
-    const rawSymbol = typeof req.query.symbol === 'string' ? req.query.symbol.trim() : 'RELIANCE.NS';
+    const rawSymbol = typeof req.query.symbol === 'string' ? req.query.symbol.trim().toUpperCase() : 'RELIANCE.NS';
     const rawInterval = typeof req.query.interval === 'string' ? req.query.interval.trim() : '15m';
     const rawFrom = typeof req.query.from === 'string' ? req.query.from.trim() : '';
     const rawTo = typeof req.query.to === 'string' ? req.query.to.trim() : '';
 
-    if (!NSE_SYMBOL_MAP[rawSymbol]) {
-      res.status(400).json({ error: 'Unsupported NSE symbol requested.' });
+    if (!isAllowedMarketSymbol(rawSymbol)) {
+      res.status(400).json({ error: 'Unsupported market symbol requested.' });
       return;
     }
     if (!['5m', '15m', '1h', '1d'].includes(rawInterval)) {
@@ -754,14 +913,14 @@ async function startServer() {
     }
   });
 
-  // Live & Historical Indian Stock Market News endpoint (SSRF-safe hardcoded Google News IN RSS)
+  // Live & Historical Market News endpoint (SSRF-safe hardcoded Google News IN RSS)
   app.get('/api/market/news', async (req, res) => {
-    const rawSymbol = typeof req.query.symbol === 'string' ? req.query.symbol.trim() : 'RELIANCE.NS';
+    const rawSymbol = typeof req.query.symbol === 'string' ? req.query.symbol.trim().toUpperCase() : 'RELIANCE.NS';
     const rawFrom = typeof req.query.from === 'string' ? req.query.from.trim() : '';
     const rawTo = typeof req.query.to === 'string' ? req.query.to.trim() : '';
 
-    if (!NSE_SYMBOL_MAP[rawSymbol]) {
-      res.status(400).json({ error: 'Unsupported NSE symbol requested.' });
+    if (!isAllowedMarketSymbol(rawSymbol)) {
+      res.status(400).json({ error: 'Unsupported market symbol requested.' });
       return;
     }
 
@@ -785,10 +944,18 @@ async function startServer() {
     }
 
     try {
-      const inst = NSE_SYMBOL_MAP[rawSymbol];
-      const baseQuery = inst.isIndex
-        ? `${inst.shortName} India stock market`
-        : `${inst.name} NSE share price`;
+      const inst = resolveInstrument(rawSymbol);
+      const assetClass = inst.assetClass ?? inferAssetClass(rawSymbol);
+      const baseQuery =
+        assetClass === 'commodity'
+          ? `${inst.shortName} futures price market`
+          : assetClass === 'forex'
+            ? `${inst.shortName} forex exchange rate`
+            : assetClass === 'crypto'
+              ? `${inst.shortName} price market`
+              : inst.isIndex
+                ? `${inst.shortName} India stock market`
+                : `${inst.name} NSE share price`;
       const fullQuery = useDateFilter
         ? `${baseQuery} after:${rawFrom} before:${rawTo}`
         : `${baseQuery}`;

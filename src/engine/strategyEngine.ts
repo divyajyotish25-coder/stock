@@ -37,7 +37,7 @@ export const DEFAULT_STRATEGY_ENABLED: StrategyEnabledMap = {
 };
 
 export const PRESET_CONFIGS: Record<
-  'beginner_safe' | 'nse_intraday' | 'swing_delivery',
+  'beginner_safe' | 'nse_intraday' | 'swing_delivery' | 'low_brokerage_saver',
   {
     label: string;
     description: string;
@@ -55,9 +55,9 @@ export const PRESET_CONFIGS: Record<
       stopLossAtrMult: 1.4,
       takeProfitRr: 2.0,
       minConfidence: 64,
-      enablePartialBooking: true,
+      enablePartialBooking: false,
       enableTrailingSl: true,
-      trailingAtrMult: 1.1,
+      trailingAtrMult: 1.2,
       maxDailyLossPct: 2.0,
       maxOpenPositions: 2,
       consecutiveLossLimit: 2,
@@ -65,6 +65,7 @@ export const PRESET_CONFIGS: Record<
       requireVolumeConfirmation: true,
       autoSquareOffMis: true,
       slippageBps: 4,
+      brokerageMode: 'discount_mis',
     },
     weights: {
       orb: 0.9,
@@ -97,12 +98,13 @@ export const PRESET_CONFIGS: Record<
       requireVolumeConfirmation: true,
       autoSquareOffMis: true,
       slippageBps: 4,
+      brokerageMode: 'discount_mis',
     },
     weights: { ...DEFAULT_STRATEGY_WEIGHTS },
   },
   swing_delivery: {
     label: 'Swing Positional (CNC Delivery)',
-    description: 'Multi-day CNC delivery setups on 1h/1D charts focusing on EMA 9/21/200, SuperTrend, MACD, and RSI pullbacks (no leverage).',
+    description: 'Multi-day CNC delivery setups on 1h/1D charts focusing on EMA 9/21/200, SuperTrend, MACD, and RSI pullbacks (₹0 brokerage).',
     risk: {
       tradingMode: 'swing',
       productType: 'CNC',
@@ -110,7 +112,7 @@ export const PRESET_CONFIGS: Record<
       stopLossAtrMult: 2.0,
       takeProfitRr: 2.5,
       minConfidence: 60,
-      enablePartialBooking: true,
+      enablePartialBooking: false,
       enableTrailingSl: true,
       trailingAtrMult: 1.6,
       maxDailyLossPct: 3.0,
@@ -120,6 +122,7 @@ export const PRESET_CONFIGS: Record<
       requireVolumeConfirmation: false,
       autoSquareOffMis: false,
       slippageBps: 5,
+      brokerageMode: 'zero_brokerage',
     },
     weights: {
       orb: 0.25,
@@ -130,6 +133,39 @@ export const PRESET_CONFIGS: Record<
       macd: 1.35,
       bollinger: 1.1,
       cpr: 0.85,
+    },
+  },
+  low_brokerage_saver: {
+    label: 'Low-Brokerage High-Conviction',
+    description: 'Cuts charge bleed by 65–80%: zero-brokerage plan (taxes only), 68% min confidence, 1:2.6 target, and NO partial-booking split fees.',
+    risk: {
+      tradingMode: 'intraday',
+      productType: 'MIS',
+      riskPerTradePct: 0.9,
+      stopLossAtrMult: 1.6,
+      takeProfitRr: 2.6,
+      minConfidence: 68,
+      enablePartialBooking: false,
+      enableTrailingSl: true,
+      trailingAtrMult: 1.4,
+      maxDailyLossPct: 2.0,
+      maxOpenPositions: 2,
+      consecutiveLossLimit: 2,
+      requireTrendAlignment: true,
+      requireVolumeConfirmation: true,
+      autoSquareOffMis: true,
+      slippageBps: 4,
+      brokerageMode: 'zero_brokerage',
+    },
+    weights: {
+      orb: 0.65,
+      vwap: 1.55,
+      supertrend: 1.6,
+      emaCross: 1.45,
+      rsi: 1.0,
+      macd: 1.1,
+      bollinger: 0.8,
+      cpr: 1.1,
     },
   },
 };

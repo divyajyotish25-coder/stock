@@ -1,5 +1,6 @@
 import React from 'react';
 import { ShieldCheck, Sliders, AlertTriangle, ExternalLink } from 'lucide-react';
+import { calculateIndianCharges } from '../engine/indianCharges';
 import { STRATEGY_META } from '../engine/nseCatalog';
 import { PRESET_CONFIGS } from '../engine/strategyEngine';
 import type {
@@ -83,7 +84,7 @@ export const AutomationView: React.FC<AutomationViewProps> = ({
           </div>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 pt-2 border-t border-[#1D2738]">
+        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4 pt-2 border-t border-[#1D2738]">
           {(Object.keys(PRESET_CONFIGS) as Array<keyof typeof PRESET_CONFIGS>).map((key) => {
             const p = PRESET_CONFIGS[key];
             return (
@@ -105,6 +106,48 @@ export const AutomationView: React.FC<AutomationViewProps> = ({
               </div>
             );
           })}
+        </div>
+
+        {/* Brokerage Plan Comparison & Fee-Saver Toggle */}
+        <div className="pt-3 border-t border-[#1D2738] flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+          <div className="space-y-0.5">
+            <div className="text-xs font-semibold text-slate-100">Brokerage Plan (On ₹90,000 Typical Order)</div>
+            <div className="text-[11px] text-slate-400">
+              Standard ₹20/order MIS costs{' '}
+              <strong className="font-mono text-amber-300">
+                ₹{calculateIndianCharges(1250, 1250, 72, 'MIS', 'discount_mis').totalCharges.toFixed(2)}
+              </strong>{' '}
+              round-trip vs{' '}
+              <strong className="font-mono text-emerald-400">
+                ₹{calculateIndianCharges(1250, 1250, 72, 'MIS', 'zero_brokerage').totalCharges.toFixed(2)}
+              </strong>{' '}
+              with a ₹0-brokerage Indian broker (STT/GST/SEBI still apply honestly).
+            </div>
+          </div>
+          <div className="flex items-center gap-1 p-1 bg-[#0B0F17] border border-[#222D40] rounded-md shrink-0">
+            <button
+              type="button"
+              onClick={() => updateField('brokerageMode', 'discount_mis')}
+              className={`px-3 py-1.5 text-xs font-medium rounded whitespace-nowrap transition-colors ${
+                (risk.brokerageMode ?? 'discount_mis') === 'discount_mis'
+                  ? 'bg-[#1D2B42] text-white border border-[#344A6E]'
+                  : 'text-slate-400 hover:text-slate-100'
+              }`}
+            >
+              Discount (₹20/order)
+            </button>
+            <button
+              type="button"
+              onClick={() => updateField('brokerageMode', 'zero_brokerage')}
+              className={`px-3 py-1.5 text-xs font-medium rounded whitespace-nowrap transition-colors ${
+                risk.brokerageMode === 'zero_brokerage'
+                  ? 'bg-emerald-600 text-white'
+                  : 'text-slate-400 hover:text-slate-100'
+              }`}
+            >
+              Zero-Brokerage (₹0 + Taxes)
+            </button>
+          </div>
         </div>
       </div>
 

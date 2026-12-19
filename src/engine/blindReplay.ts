@@ -79,7 +79,8 @@ function isIntradaySeries(candles: Candle[]): boolean {
   return diffs[Math.floor(diffs.length / 2)] < 12 * 3600;
 }
 
-const MAX_INTRADAY_TRADES_PER_DAY = 3;
+const MAX_INTRADAY_TRADES_DISCOUNT = 2;
+const MAX_INTRADAY_TRADES_ZERO_BROK = 3;
 
 /**
  * Strictly slices historical candles up to the current blind cursor.
@@ -134,7 +135,7 @@ function makeClosedTrade(params: {
   const execExit = applySlippage(rawExitPrice, closeSide, risk.slippageBps, instrument.tickSize);
   const buyP = pos.side === 'BUY' ? pos.entryPrice : execExit;
   const sellP = pos.side === 'BUY' ? execExit : pos.entryPrice;
-  const charges = calculateIndianCharges(buyP, sellP, exitQty, pos.productType);
+  const charges = calculateIndianCharges(buyP, sellP, exitQty, pos.productType, risk.brokerageMode);
   const grossPnl = (sellP - buyP) * exitQty;
   const netPnl = grossPnl - charges.totalCharges;
 
@@ -227,6 +228,7 @@ export function stepBlindReplayBar(params: {
   const seenNewsSet = new Set(state.seenNewsIds);
   const newlyClosedTrades: TradeRecord[] = [];
   const events: ReplayLogItem[] = [];
+  const isNseAsset = (instrument.assetClass ?? 'nse') === 'nse';
   const intraday = isIntradaySeries(visibleCandles);
   const barIstMinutes = toIstMinutes(bar.time);
 
@@ -390,7 +392,8 @@ export function stepBlindReplayBar(params: {
           isBuy ? activePosition.entryPrice : activePosition.partialTargetPrice,
           isBuy ? activePosition.partialTargetPrice : activePosition.entryPrice,
           halfQty,
-          activePosition.productType
+          activePosition.productType,
+          risk.brokerageMode
         ).totalCharges;
         const partialGross =
           Math.abs(activePosition.partialTargetPrice - activePosition.entryPrice) * halfQty;
@@ -437,9 +440,10 @@ export function stepBlindReplayBar(params: {
     }
   }
 
-  // Real NSE intraday MIS auto-square-off at/after 15:15 IST so positions never carry overnight gap risk
+  // Real NSE intraday MIS auto-square-off at/after 15:15 IST (only for NSE equities/indices, not 24h Gold/Oil/Forex/Crypto)
   if (
     activePosition &&
+    isNseAsset &&
     intraday &&
     risk.autoSquareOffMis &&
     activePosition.productType === 'MIS' &&
@@ -514,11 +518,16 @@ export function stepBlindReplayBar(params: {
 
   // 3. Evaluate new blind entry if flat, not paused for the day, inside valid intraday window, and not at final bar
   const outsideMisEntryWindow =
+    isNseAsset &&
     intraday &&
     risk.productType === 'MIS' &&
     risk.autoSquareOffMis &&
     (barIstMinutes < 9 * 60 + 30 || barIstMinutes >= 14 * 60 + 45);
-  const hitDayTradeCap = intraday && dayTradesCount >= MAX_INTRADAY_TRADES_PER_DAY;
+  const dailyCap =
+    risk.brokerageMode === 'zero_brokerage'
+      ? MAX_INTRADAY_TRADES_ZERO_BROK
+      : MAX_INTRADAY_TRADES_DISCOUNT;
+  const hitDayTradeCap = intraday && dayTradesCount >= dailyCap;
 
   if (
     !isFinalBar &&
@@ -545,16 +554,18 @@ export function stepBlindReplayBar(params: {
         tickSize: instrument.tickSize,
       });
 
-      // Minimum Reward-to-Charges Guard: skip trades where expected target < 3x round-trip NSE charges
+      // Minimum Reward-to-Charges Guard: skip trades where expected target doesn't clear brokerage & STT cleanly
       const estRoundTripCharges = calculateIndianCharges(
         decision.action === 'BUY' ? execPrice : plan.targetPrice,
         decision.action === 'BUY' ? plan.targetPrice : execPrice,
         plan.quantity,
-        risk.productType
+        risk.productType,
+        risk.brokerageMode
       ).totalCharges;
       const expectedTargetProfit = Math.abs(plan.targetPrice - execPrice) * plan.quantity;
+      const minMultiple = risk.brokerageMode === 'zero_brokerage' ? 3.0 : 4.5;
 
-      if (expectedTargetProfit >= estRoundTripCharges * 3.0) {
+      if (expectedTargetProfit >= estRoundTripCharges * minMultiple) {
         dayTradesCount += 1;
         activePosition = {
           id: `pgpos_${bar.time}`,

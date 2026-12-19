@@ -143,7 +143,7 @@ export function runHistoricalSimulation(params: {
       if (exitPrice !== null) {
         const buyP = isBuy ? openPos.entryPrice : exitPrice;
         const sellP = isBuy ? exitPrice : openPos.entryPrice;
-        const charges = calculateIndianCharges(buyP, sellP, openPos.qty, risk.productType).totalCharges;
+        const charges = calculateIndianCharges(buyP, sellP, openPos.qty, risk.productType, risk.brokerageMode).totalCharges;
         const grossPnl = (sellP - buyP) * openPos.qty;
         const netPnl = grossPnl - charges;
 

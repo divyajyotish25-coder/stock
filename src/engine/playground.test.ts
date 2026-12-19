@@ -6,10 +6,11 @@ import {
   getBlindVisibleCandles,
   stepBlindReplayBar,
 } from './blindReplay';
+import { calculateIndianCharges } from './indianCharges';
 import { computeAllIndicators } from './indicators';
 import { trainAdaptiveStrategyModel } from './modelTrainer';
 import { classifyNewsHeadline, evaluateNewsCatalyst, isNoiseHeadline } from './newsEngine';
-import { NSE_SYMBOL_MAP } from './nseCatalog';
+import { formatInstrumentPrice, NSE_SYMBOL_MAP } from './nseCatalog';
 import {
   DEFAULT_STRATEGY_ENABLED,
   DEFAULT_STRATEGY_WEIGHTS,
@@ -436,4 +437,71 @@ test('model trainer deduplicates repeated trades and ignores cross-symbol price 
 
   assert.equal(trained.historyTradesAnalyzed, 1);
 });
+
+test('formats Gold, Oil, and 4-decimal Forex prices accurately', () => {
+  assert.equal(formatInstrumentPrice(3677.9, NSE_SYMBOL_MAP['GC=F']), '$3,677.90');
+  assert.equal(formatInstrumentPrice(1.0669, NSE_SYMBOL_MAP['EURUSD=X']), '$1.0669');
+  assert.equal(formatInstrumentPrice(92.31, NSE_SYMBOL_MAP['INR=X']), '₹92.310');
+});
+
+test('zero-brokerage mode removes ₹40 MIS round-trip brokerage while keeping statutory taxes', () => {
+  const discount = calculateIndianCharges(1250, 1250, 72, 'MIS', 'discount_mis');
+  const zeroBrok = calculateIndianCharges(1250, 1250, 72, 'MIS', 'zero_brokerage');
+  assert.equal(discount.brokerage, 40);
+  assert.equal(zeroBrok.brokerage, 0);
+  assert.ok(zeroBrok.totalCharges > 0, 'Statutory taxes must still apply');
+  assert.ok(discount.totalCharges - zeroBrok.totalCharges > 45, 'Expected brokerage + GST savings > ₹45/trade');
+});
+
+test('global 24h Gold/Oil futures bypass NSE 15:15 IST MIS auto square-off', () => {
+  const candles = buildSyntheticSession(60);
+  const gold = NSE_SYMBOL_MAP['GC=F'];
+  const risk = { ...PRESET_CONFIGS.nse_intraday.risk, autoSquareOffMis: true, productType: 'MIS' as const };
+  const sqOffUnix = Math.floor(Date.UTC(2026, 11, 17, 9, 45, 0) / 1000); // 15:15 IST
+  const testCandles = [
+    ...candles.slice(0, 40).map((c) => ({ ...c, open: 3670, high: 3675, low: 3665, close: 3672 })),
+    { ...candles[40], time: sqOffUnix, open: 3672, high: 3676, low: 3668, close: 3674 },
+  ];
+  const state = {
+    ...createInitialBlindReplayState(testCandles, 100000),
+    cursor: 39,
+    currentDayKey: '2026-12-17',
+    activePosition: {
+      id: 'gold_pos',
+      symbol: gold.symbol,
+      shortName: gold.shortName,
+      name: gold.name,
+      side: 'BUY' as const,
+      productType: 'MIS' as const,
+      quantity: 2,
+      initialQuantity: 2,
+      entryPrice: 3670,
+      currentPrice: 3672,
+      stopLoss: 3640,
+      targetPrice: 3720,
+      partialTargetPrice: 3700,
+      partialBooked: false,
+      trailingActive: false,
+      highWaterMark: 3672,
+      entryTime: (sqOffUnix - 3600) * 1000,
+      primaryStrategy: 'supertrend' as const,
+      signals: ['supertrend' as const],
+      regime: 'trending' as const,
+      confidence: 70,
+      entryCharges: 0,
+    },
+  };
+  const step = stepBlindReplayBar({
+    state,
+    allCandles: testCandles,
+    instrument: gold,
+    weights: DEFAULT_STRATEGY_WEIGHTS,
+    enabled: DEFAULT_STRATEGY_ENABLED,
+    risk,
+    ownerId: 'test_user',
+    forceCloseIfFinalBar: false,
+  });
+  assert.ok(step.nextState.activePosition !== null, '24h Gold position should NOT square off at NSE 15:15 IST');
+});
+
 

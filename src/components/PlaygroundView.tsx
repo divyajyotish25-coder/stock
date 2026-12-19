@@ -23,7 +23,7 @@ import { formatInr } from '../engine/indianCharges';
 import { computeAllIndicators } from '../engine/indicators';
 import { trainAdaptiveStrategyModel } from '../engine/modelTrainer';
 import { evaluateNewsCatalyst } from '../engine/newsEngine';
-import { NSE_INSTRUMENTS, NSE_SYMBOL_MAP, STRATEGY_META } from '../engine/nseCatalog';
+import { formatInstrumentPrice, NSE_INSTRUMENTS, STRATEGY_META } from '../engine/nseCatalog';
 import { evaluateEnsembleSignal } from '../engine/strategyEngine';
 import type {
   Candle,
@@ -40,6 +40,7 @@ import type {
 
 interface PlaygroundViewProps {
   defaultSymbol: string;
+  instruments?: NseInstrument[];
   weights: StrategyWeights;
   enabledStrategies: StrategyEnabledMap;
   risk: RiskConfig;
@@ -74,6 +75,7 @@ const REPLAY_INTERVALS: Timeframe[] = ['5m', '15m', '1h', '1d'];
 
 export const PlaygroundView: React.FC<PlaygroundViewProps> = ({
   defaultSymbol,
+  instruments = NSE_INSTRUMENTS,
   weights,
   enabledStrategies,
   risk,
@@ -86,6 +88,10 @@ export const PlaygroundView: React.FC<PlaygroundViewProps> = ({
   onRecordPlaygroundTrades,
   onApplySelfTrainedModel,
 }) => {
+  const symbolMap = useMemo(
+    () => Object.fromEntries(instruments.map((i) => [i.symbol, i])),
+    [instruments]
+  );
   const [symbol, setSymbol] = useState<string>(defaultSymbol);
   const [timeframe, setTimeframe] = useState<Timeframe>('15m');
   const [fromDate, setFromDate] = useState<string>(() => isoDateDaysAgo(14));
@@ -93,7 +99,7 @@ export const PlaygroundView: React.FC<PlaygroundViewProps> = ({
 
   const [allCandles, setAllCandles] = useState<Candle[]>([]);
   const [loadedInstrument, setLoadedInstrument] = useState<NseInstrument>(
-    () => NSE_SYMBOL_MAP[defaultSymbol] ?? NSE_INSTRUMENTS[0]
+    () => symbolMap[defaultSymbol] ?? instruments[0] ?? NSE_INSTRUMENTS[0]
   );
   const [loadedTimeframe, setLoadedTimeframe] = useState<Timeframe>('15m');
   const [loadedFromDate, setLoadedFromDate] = useState<string>(() => isoDateDaysAgo(14));
@@ -132,7 +138,7 @@ export const PlaygroundView: React.FC<PlaygroundViewProps> = ({
   const loadBlindSession = useCallback(
     async (sym = symbol, tf = timeframe, from = fromDate, to = toDate) => {
       const seq = ++loadSeqRef.current;
-      const targetInst = NSE_SYMBOL_MAP[sym] ?? NSE_INSTRUMENTS[0];
+      const targetInst = symbolMap[sym] ?? instruments[0] ?? NSE_INSTRUMENTS[0];
       setIsPlaying(false);
       setLoading(true);
       setNewsLoading(true);
@@ -513,7 +519,7 @@ export const PlaygroundView: React.FC<PlaygroundViewProps> = ({
               }}
               className="w-full px-3 py-2 bg-[#0B0F17] border border-[#2A374E] rounded-md text-xs text-slate-100 focus:outline-none focus:border-emerald-500"
             >
-              {NSE_INSTRUMENTS.map((inst) => (
+              {instruments.map((inst) => (
                 <option key={inst.symbol} value={inst.symbol}>
                   {inst.shortName} — {inst.name}
                 </option>
@@ -810,7 +816,7 @@ export const PlaygroundView: React.FC<PlaygroundViewProps> = ({
                         </span>
                       </td>
                       <td className="py-2 px-3 text-right text-slate-200">
-                        ₹{t.entryPrice.toFixed(2)} → ₹{t.exitPrice.toFixed(2)}
+                        {formatInstrumentPrice(t.entryPrice, instrument)} → {formatInstrumentPrice(t.exitPrice, instrument)}
                       </td>
                       <td className="py-2 px-3 font-sans text-slate-300">
                         {STRATEGY_META[t.primaryStrategy]?.shortLabel ?? t.primaryStrategy} ·{' '}

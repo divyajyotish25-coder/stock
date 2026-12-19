@@ -15,6 +15,7 @@ import {
   type Time,
   type UTCTimestamp,
 } from 'lightweight-charts';
+import { formatInstrumentPrice } from '../engine/nseCatalog';
 import type {
   Candle,
   ChartOverlays,
@@ -413,22 +414,22 @@ export const TradingChart: React.FC<TradingChartProps> = ({
             <h1 className="text-base font-bold text-white">{instrument.shortName}</h1>
             <span className="text-xs text-slate-400">
               {subtitleOverride ??
-                `${instrument.name} · ${instrument.sector} · ${dataSource === 'live' ? 'Live NSE Feed' : 'NSE Session Feed'}`}
+                `${instrument.name} · ${instrument.sector} · ${dataSource === 'live' ? 'Live Yahoo Feed' : 'Simulated Fallback'}`}
             </span>
           </div>
           {displayCandle && (
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs font-mono tabular-nums text-slate-300">
               <span>
-                O <strong className="text-slate-100">₹{displayCandle.open.toFixed(2)}</strong>
+                O <strong className="text-slate-100">{formatInstrumentPrice(displayCandle.open, instrument)}</strong>
               </span>
               <span>
-                H <strong className="text-emerald-400">₹{displayCandle.high.toFixed(2)}</strong>
+                H <strong className="text-emerald-400">{formatInstrumentPrice(displayCandle.high, instrument)}</strong>
               </span>
               <span>
-                L <strong className="text-rose-400">₹{displayCandle.low.toFixed(2)}</strong>
+                L <strong className="text-rose-400">{formatInstrumentPrice(displayCandle.low, instrument)}</strong>
               </span>
               <span>
-                C <strong className="text-white">₹{displayCandle.close.toFixed(2)}</strong>
+                C <strong className="text-white">{formatInstrumentPrice(displayCandle.close, instrument)}</strong>
               </span>
               <span>
                 Vol <strong className="text-slate-200">{displayCandle.volume.toLocaleString('en-IN')}</strong>
@@ -520,7 +521,9 @@ export const TradingChart: React.FC<TradingChartProps> = ({
             </span>
             <span>
               <span className="text-slate-500 font-sans">ATR(14): </span>
-              <span className="text-slate-200">₹{liveMetrics.atr ?? '—'}</span>
+              <span className="text-slate-200">
+                {liveMetrics.atr !== null ? formatInstrumentPrice(liveMetrics.atr, instrument) : '—'}
+              </span>
             </span>
             <span>
               <span className="text-slate-500 font-sans">ADX(14): </span>

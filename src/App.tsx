@@ -55,6 +55,7 @@ import type {
   ChartOverlays,
   LiveQuote,
   MarketNewsItem,
+  NseInstrument,
   OpenPosition,
   OrderSide,
   RiskConfig,
@@ -65,6 +66,23 @@ import type {
   TradeRecord,
   TrainingResult,
 } from './types/market';
+
+const CUSTOM_WATCHLIST_KEY = 'nifty_pulse_custom_instruments_v1';
+
+function loadCustomInstruments(): NseInstrument[] {
+  try {
+    const raw = localStorage.getItem(CUSTOM_WATCHLIST_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return parsed.filter(
+      (i): i is NseInstrument =>
+        i && typeof i.symbol === 'string' && typeof i.shortName === 'string' && typeof i.name === 'string'
+    );
+  } catch {
+    return [];
+  }
+}
 
 type TabKey = 'terminal' | 'playground' | 'automation' | 'trainer' | 'history' | 'guide' | 'security';
 
@@ -81,7 +99,27 @@ function AppContent() {
   const [selectedSymbol, setSelectedSymbol] = useState<string>('RELIANCE.NS');
   const [timeframe, setTimeframe] = useState<Timeframe>('5m');
 
-  // Market data state
+  // Market data & dynamic watchlist state
+  const [customInstruments, setCustomInstruments] = useState<NseInstrument[]>(() =>
+    loadCustomInstruments()
+  );
+  const allInstruments = useMemo(() => {
+    const map = new Map<string, NseInstrument>();
+    for (const inst of NSE_INSTRUMENTS) map.set(inst.symbol, inst);
+    for (const inst of customInstruments) {
+      if (!map.has(inst.symbol)) map.set(inst.symbol, inst);
+    }
+    return Array.from(map.values());
+  }, [customInstruments]);
+  const allInstrumentMap = useMemo(
+    () => Object.fromEntries(allInstruments.map((i) => [i.symbol, i])),
+    [allInstruments]
+  );
+  const customSymbols = useMemo(
+    () => customInstruments.map((i) => i.symbol),
+    [customInstruments]
+  );
+
   const [quotes, setQuotes] = useState<LiveQuote[]>([]);
   const [quotesLoading, setQuotesLoading] = useState<boolean>(true);
   const [candles, setCandles] = useState<Candle[]>([]);
@@ -275,10 +313,53 @@ function AppContent() {
     setGuestPreview(false);
   };
 
-  // Fetch NSE Quotes every 15s
+  const handleAddInstrument = useCallback(
+    (inst: NseInstrument) => {
+      setCustomInstruments((prev) => {
+        if (prev.some((i) => i.symbol === inst.symbol) || NSE_SYMBOL_MAP[inst.symbol]) {
+          return prev;
+        }
+        const next = [...prev, inst];
+        try {
+          localStorage.setItem(CUSTOM_WATCHLIST_KEY, JSON.stringify(next));
+        } catch {
+          // ignore storage quota errors
+        }
+        return next;
+      });
+      setSelectedSymbol(inst.symbol);
+      appendLog('SCOUT', 'success', `Added ${inst.symbol} (${inst.sector}) to your Watchlist.`, inst.symbol);
+    },
+    [appendLog]
+  );
+
+  const handleRemoveInstrument = useCallback(
+    (symbol: string) => {
+      setCustomInstruments((prev) => {
+        const next = prev.filter((i) => i.symbol !== symbol);
+        try {
+          localStorage.setItem(CUSTOM_WATCHLIST_KEY, JSON.stringify(next));
+        } catch {
+          // ignore storage errors
+        }
+        return next;
+      });
+      if (selectedSymbol === symbol) {
+        setSelectedSymbol('RELIANCE.NS');
+      }
+      appendLog('SCOUT', 'info', `Removed ${symbol} from custom Watchlist.`, symbol);
+    },
+    [appendLog, selectedSymbol]
+  );
+
+  // Fetch live quotes for default + custom symbols every 15s
+  const allSymbolsParam = useMemo(
+    () => allInstruments.map((i) => i.symbol).join(','),
+    [allInstruments]
+  );
   const fetchQuotes = useCallback(async () => {
     try {
-      const res = await fetch('/api/market/quotes');
+      const res = await fetch(`/api/market/quotes?symbols=${encodeURIComponent(allSymbolsParam)}`);
       if (!res.ok) return;
       const data = await res.json();
       if (Array.isArray(data.quotes)) {
@@ -293,7 +374,7 @@ function AppContent() {
     } finally {
       setQuotesLoading(false);
     }
-  }, []);
+  }, [allSymbolsParam]);
 
   useEffect(() => {
     fetchQuotes();
@@ -344,7 +425,7 @@ function AppContent() {
     };
   }, [selectedSymbol]);
 
-  const activeInstrument = NSE_SYMBOL_MAP[selectedSymbol] ?? NSE_INSTRUMENTS[0];
+  const activeInstrument = allInstrumentMap[selectedSymbol] ?? NSE_INSTRUMENTS[0];
   const activeQuote = quotes.find((q) => q.symbol === selectedSymbol);
   const latestCandlePrice = candles.length > 0 ? candles[candles.length - 1].close : activeInstrument.basePrice;
   const currentPrice = latestCandlePrice || activeQuote?.price || activeInstrument.basePrice;
@@ -412,12 +493,12 @@ function AppContent() {
   const closePosition = useCallback(
     (pos: OpenPosition, exitQty: number, rawExitPrice: number, exitReason: string) => {
       const closeSide: OrderSide = pos.side === 'BUY' ? 'SELL' : 'BUY';
-      const inst = NSE_SYMBOL_MAP[pos.symbol] ?? activeInstrument;
+      const inst = allInstrumentMap[pos.symbol] ?? activeInstrument;
       const execExit = applySlippage(rawExitPrice, closeSide, risk.slippageBps, inst.tickSize);
 
       const buyP = pos.side === 'BUY' ? pos.entryPrice : execExit;
       const sellP = pos.side === 'BUY' ? execExit : pos.entryPrice;
-      const chargeBreak = calculateIndianCharges(buyP, sellP, exitQty, pos.productType);
+      const chargeBreak = calculateIndianCharges(buyP, sellP, exitQty, pos.productType, risk.brokerageMode);
       const grossPnl = (sellP - buyP) * exitQty;
       const netPnl = grossPnl - chargeBreak.totalCharges;
 
@@ -1073,6 +1154,9 @@ function AppContent() {
               onSelectSymbol={setSelectedSymbol}
               openPositions={openPositions}
               loading={quotesLoading}
+              customSymbols={customSymbols}
+              onAddInstrument={handleAddInstrument}
+              onRemoveInstrument={handleRemoveInstrument}
             />
 
             {/* Center Column: Live 8-Agent Desk + Chart + Open Positions + Decision Log */}
@@ -1226,7 +1310,11 @@ function AppContent() {
               <MarketNewsPanel
                 symbolShort={activeInstrument.shortName}
                 trigger={liveNewsTrigger}
-                modeLabel="Live Indian Market News"
+                modeLabel={
+                  (activeInstrument.assetClass ?? 'nse') === 'nse'
+                    ? 'Live Indian Market News'
+                    : `Live ${activeInstrument.sector} News`
+                }
                 loading={newsLoading}
               />
             </div>
@@ -1253,6 +1341,7 @@ function AppContent() {
         {activeTab === 'playground' && (
           <PlaygroundView
             defaultSymbol={selectedSymbol}
+            instruments={allInstruments}
             weights={weights}
             enabledStrategies={enabledStrategies}
             risk={risk}
