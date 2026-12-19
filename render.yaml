@@ -1,0 +1,17 @@
+services:
+  - type: web
+    name: nifty-pulse-desk
+    runtime: node
+    plan: free
+    buildCommand: npm install && npm run build
+    startCommand: NODE_ENV=production npx tsx server.ts
+    healthCheckPath: /api/ping
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: VITE_REQUIRE_AUTH
+        value: "true"
+      - key: VITE_ALLOWED_EMAIL
+        value: ""
+      - key: KEEP_ALIVE_INTERVAL_MS
+        value: "780000"

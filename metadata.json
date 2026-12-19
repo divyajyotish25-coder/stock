@@ -1,0 +1,6 @@
+{
+  "name": "NiftyPulse Desk",
+  "description": "Indian stock market (NSE) automated paper trading terminal with real-time candlestick charts, multi-strategy technical indicators, risk automation, trade history journal, and adaptive model training.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

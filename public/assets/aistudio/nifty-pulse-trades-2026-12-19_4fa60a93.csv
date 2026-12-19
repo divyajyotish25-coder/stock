@@ -1,0 +1,274 @@
+Exit Time,Symbol,Name,Side,Product,Qty,Entry INR,Exit INR,Gross PnL INR,NSE Charges INR,Net PnL INR,Exit Reason,Primary Strategy,Regime
+2026-12-01T09:30:00.000Z,RELIANCE.NS,"Reliance Industries",SELL,MIS,64,1371.35,1374.35,-192.00,78.15,-270.15,"Playground: Trailing SL",orb,ranging
+2026-11-30T03:45:00.000Z,RELIANCE.NS,"Reliance Industries",SELL,MIS,65,1374.25,1387.55,-864.50,78.74,-943.24,"Playground: Stop-Loss",orb,ranging
+2026-11-27T09:30:00.000Z,RELIANCE.NS,"Reliance Industries",SELL,MIS,65,1376.05,1380.75,-305.50,78.74,-384.24,"Playground: Trailing SL",orb,ranging
+2026-11-26T09:30:00.000Z,RELIANCE.NS,"Reliance Industries",BUY,MIS,64,1389.65,1393.05,217.60,78.61,138.99,"Playground: Trailing SL",orb,ranging
+2026-11-25T09:00:00.000Z,TATAMOTORS.NS,"Tata Motors Ltd",SELL,MIS,98,770.40,767.00,333.20,73.79,259.41,"Playground: Trailing SL",orb,trending
+2026-11-25T07:30:00.000Z,TATAMOTORS.NS,"Tata Motors Ltd",SELL,MIS,102,775.35,775.00,35.70,75.07,-39.37,"Playground: Trailing SL",orb,trending
+2026-11-25T05:15:00.000Z,TATAMOTORS.NS,"Tata Motors Ltd",SELL,MIS,47,790.65,783.40,340.75,39.26,301.49,"Playground: Trailing SL",orb,ranging
+2026-11-25T04:15:00.000Z,TATAMOTORS.NS,"Tata Motors Ltd",SELL,MIS,47,790.65,778.95,549.90,39.18,510.72,"Playground: Partial 50% Booked",orb,ranging
+2026-11-23T07:45:00.000Z,TATAMOTORS.NS,"Tata Motors Ltd",BUY,MIS,53,795.10,801.40,333.90,44.90,289.00,"Playground: Target Hit",orb,ranging
+2026-11-23T07:30:00.000Z,TATAMOTORS.NS,"Tata Motors Ltd",BUY,MIS,53,795.10,799.75,246.45,44.85,201.60,"Playground: Partial 50% Booked",orb,ranging
+2026-11-23T03:45:00.000Z,TATAMOTORS.NS,"Tata Motors Ltd",SELL,MIS,108,783.30,783.55,-27.00,77.02,-104.02,"Playground: Trailing SL",orb,trending
+2026-11-20T09:30:00.000Z,TATAMOTORS.NS,"Tata Motors Ltd",SELL,MIS,108,786.90,788.05,-124.20,77.16,-201.36,"Playground: Trailing SL",orb,ranging
+2026-11-20T07:00:00.000Z,TATAMOTORS.NS,"Tata Motors Ltd",SELL,MIS,54,790.80,788.80,108.00,45.24,62.76,"Playground: Trailing SL",orb,ranging
+2026-11-20T06:00:00.000Z,TATAMOTORS.NS,"Tata Motors Ltd",SELL,MIS,53,790.80,786.40,233.20,44.35,188.85,"Playground: Partial 50% Booked",orb,ranging
+2026-11-19T04:45:00.000Z,TATAMOTORS.NS,"Tata Motors Ltd",SELL,MIS,107,790.30,793.35,-326.35,77.03,-403.38,"Playground: Trailing SL",orb,ranging
+2026-11-18T06:15:00.000Z,TATAMOTORS.NS,"Tata Motors Ltd",SELL,MIS,108,791.90,796.30,-475.20,77.37,-552.57,"Playground: Stop-Loss",orb,ranging
+2026-11-17T06:00:00.000Z,TATAMOTORS.NS,"Tata Motors Ltd",BUY,MIS,106,806.95,803.40,-376.30,77.24,-453.54,"Playground: Trailing SL",orb,ranging
+2026-11-16T06:15:00.000Z,TATAMOTORS.NS,"Tata Motors Ltd",SELL,MIS,109,795.20,799.60,-479.60,77.78,-557.38,"Playground: Stop-Loss",vwap,ranging
+2026-11-16T05:15:00.000Z,TATAMOTORS.NS,"Tata Motors Ltd",SELL,MIS,109,795.95,799.30,-365.15,77.80,-442.95,"Playground: Trailing SL",vwap,ranging
+2026-11-12T08:30:00.000Z,TATAMOTORS.NS,"Tata Motors Ltd",SELL,MIS,109,793.90,794.85,-103.55,77.71,-181.26,"Playground: Trailing SL",orb,trending
+2026-11-12T07:15:00.000Z,TATAMOTORS.NS,"Tata Motors Ltd",SELL,MIS,93,793.50,798.05,-423.15,73.24,-496.39,"Playground: Trailing SL",orb,trending
+2026-11-12T05:00:00.000Z,TATAMOTORS.NS,"Tata Motors Ltd",SELL,MIS,92,795.80,801.05,-483.00,73.04,-556.04,"Playground: Trailing SL",orb,trending
+2026-11-11T04:15:00.000Z,TATAMOTORS.NS,"Tata Motors Ltd",BUY,MIS,88,809.40,811.30,167.20,72.35,94.85,"Playground: Trailing SL",orb,trending
+2026-11-10T09:30:00.000Z,TATAMOTORS.NS,"Tata Motors Ltd",BUY,MIS,94,807.60,804.35,-305.50,73.87,-379.37,"Playground: Trailing SL",orb,ranging
+2026-11-10T08:45:00.000Z,TATAMOTORS.NS,"Tata Motors Ltd",BUY,MIS,110,805.95,803.75,-242.00,78.38,-320.38,"Playground: Trailing SL",orb,ranging
+2026-11-10T05:45:00.000Z,TATAMOTORS.NS,"Tata Motors Ltd",BUY,MIS,111,804.10,799.60,-499.50,78.52,-578.02,"Playground: Stop-Loss",orb,ranging
+2026-11-10T05:15:00.000Z,TATAMOTORS.NS,"Tata Motors Ltd",BUY,MIS,111,803.95,799.70,-471.75,78.52,-550.27,"Playground: Stop-Loss",orb,ranging
+2026-11-10T04:15:00.000Z,TATAMOTORS.NS,"Tata Motors Ltd",SELL,MIS,113,796.80,800.95,-468.95,78.97,-547.92,"Playground: Stop-Loss",orb,trending
+2026-11-09T04:30:00.000Z,TATAMOTORS.NS,"Tata Motors Ltd",BUY,MIS,112,808.60,802.65,-666.40,78.93,-745.33,"Playground: Trailing SL",orb,trending
+2026-11-06T09:45:00.000Z,TATAMOTORS.NS,"Tata Motors Ltd",BUY,MIS,112,807.65,806.80,-95.20,79.05,-174.25,"Playground: Trailing SL",orb,trending
+2026-11-06T08:15:00.000Z,TATAMOTORS.NS,"Tata Motors Ltd",BUY,MIS,57,791.30,805.85,829.35,48.36,780.99,"Playground: Target Hit",orb,ranging
+2026-11-06T07:45:00.000Z,TATAMOTORS.NS,"Tata Motors Ltd",BUY,MIS,56,791.30,799.90,481.60,47.30,434.30,"Playground: Partial 50% Booked",orb,ranging
+2026-12-15T05:15:00.000Z,TATAMOTORS.NS,"Tata Motors Ltd",BUY,MIS,116,779.80,777.55,-261.00,79.01,-340.01,"Playground: Trailing SL",orb,trending
+2026-12-14T09:45:00.000Z,TATAMOTORS.NS,"Tata Motors Ltd",BUY,MIS,116,780.40,779.35,-121.80,79.07,-200.87,"Playground: Trailing SL",orb,trending
+2026-12-14T08:45:00.000Z,TATAMOTORS.NS,"Tata Motors Ltd",BUY,MIS,117,780.05,775.70,-508.95,79.22,-588.17,"Playground: Trailing SL",orb,trending
+2026-12-14T07:45:00.000Z,TATAMOTORS.NS,"Tata Motors Ltd",BUY,MIS,117,780.90,775.95,-579.15,79.24,-658.39,"Playground: Trailing SL",orb,trending
+2026-12-14T07:00:00.000Z,TATAMOTORS.NS,"Tata Motors Ltd",BUY,MIS,59,770.65,776.50,345.15,48.44,296.71,"Playground: Trailing SL",vwap,trending
+2026-12-14T06:00:00.000Z,TATAMOTORS.NS,"Tata Motors Ltd",BUY,MIS,59,770.65,778.50,463.15,48.51,414.64,"Playground: Partial 50% Booked",vwap,trending
+2026-12-14T04:30:00.000Z,TATAMOTORS.NS,"Tata Motors Ltd",BUY,MIS,119,768.65,767.10,-184.45,79.39,-263.84,"Playground: Trailing SL",orb,trending
+2026-12-11T10:00:00.000Z,TATAMOTORS.NS,"Tata Motors Ltd",BUY,MIS,60,756.10,769.10,780.00,48.61,731.39,"Playground: Target Hit",orb,trending
+2026-12-11T08:45:00.000Z,TATAMOTORS.NS,"Tata Motors Ltd",BUY,MIS,59,756.10,765.75,569.35,47.67,521.68,"Playground: Partial 50% Booked",orb,trending
+2026-12-11T07:15:00.000Z,TATAMOTORS.NS,"Tata Motors Ltd",BUY,MIS,120,753.45,751.40,-246.00,79.00,-325.00,"Playground: Trailing SL",orb,trending
+2026-12-11T05:15:00.000Z,TATAMOTORS.NS,"Tata Motors Ltd",SELL,MIS,122,744.00,746.30,-280.60,79.21,-359.81,"Playground: Trailing SL",orb,trending
+2026-12-10T07:45:00.000Z,TATAMOTORS.NS,"Tata Motors Ltd",SELL,MIS,55,755.20,740.95,783.75,43.72,740.03,"Playground: Target Hit",orb,trending
+2026-12-10T07:15:00.000Z,TATAMOTORS.NS,"Tata Motors Ltd",SELL,MIS,54,755.20,744.60,572.40,43.01,529.39,"Playground: Partial 50% Booked",orb,trending
+2026-12-10T04:45:00.000Z,TATAMOTORS.NS,"Tata Motors Ltd",SELL,MIS,100,760.95,760.00,95.00,74.01,20.99,"Playground: Trailing SL",orb,trending
+2026-12-09T08:45:00.000Z,TATAMOTORS.NS,"Tata Motors Ltd",SELL,MIS,92,766.45,762.15,395.60,72.03,323.57,"Playground: Trailing SL",orb,trending
+2026-12-09T04:45:00.000Z,TATAMOTORS.NS,"Tata Motors Ltd",BUY,MIS,99,782.10,778.20,-386.10,74.38,-460.48,"Playground: Trailing SL",orb,trending
+2026-12-08T09:45:00.000Z,TATAMOTORS.NS,"Tata Motors Ltd",BUY,MIS,115,779.40,776.20,-368.00,78.69,-446.69,"Playground: Trailing SL",orb,trending
+2026-12-08T08:45:00.000Z,TATAMOTORS.NS,"Tata Motors Ltd",BUY,MIS,116,778.10,775.45,-307.40,78.92,-386.32,"Playground: Trailing SL",orb,trending
+2026-12-08T08:00:00.000Z,TATAMOTORS.NS,"Tata Motors Ltd",BUY,MIS,59,767.15,777.05,584.10,48.37,535.73,"Playground: Target Hit",orb,trending
+2026-12-08T07:30:00.000Z,TATAMOTORS.NS,"Tata Motors Ltd",BUY,MIS,58,767.15,771.75,266.80,47.36,219.44,"Playground: Partial 50% Booked",orb,trending
+2026-12-17T06:15:00.000Z,RELIANCE.NS,"Reliance Industries",SELL,MIS,72,1232.70,1232.65,3.60,78.48,-74.88,"Playground: Trailing SL",vwap,trending
+2026-12-17T04:15:00.000Z,RELIANCE.NS,"Reliance Industries",SELL,MIS,71,1237.70,1231.60,433.10,78.14,354.96,"Playground: Target Hit",orb,trending
+2026-12-16T09:45:00.000Z,RELIANCE.NS,"Reliance Industries",SELL,MIS,35,1249.60,1242.10,262.50,46.27,216.23,"Playground: Target Hit",orb,trending
+2026-12-16T09:30:00.000Z,RELIANCE.NS,"Reliance Industries",SELL,MIS,35,1249.60,1244.40,182.00,46.30,135.70,"Playground: Partial 50% Booked",orb,trending
+2026-12-15T09:30:00.000Z,RELIANCE.NS,"Reliance Industries",SELL,MIS,69,1272.90,1276.15,-224.25,78.17,-302.42,"Playground: Trailing SL",orb,ranging
+2026-12-15T07:00:00.000Z,RELIANCE.NS,"Reliance Industries",SELL,MIS,69,1274.90,1275.70,-55.20,78.21,-133.41,"Playground: Trailing SL",vwap,ranging
+2026-12-15T04:30:00.000Z,RELIANCE.NS,"Reliance Industries",SELL,MIS,69,1279.50,1280.20,-48.30,78.32,-126.62,"Playground: Trailing SL",orb,ranging
+2026-12-15T03:45:00.000Z,RELIANCE.NS,"Reliance Industries",SELL,MIS,70,1277.70,1286.50,-616.00,78.76,-694.76,"Playground: Stop-Loss",orb,ranging
+2026-12-14T07:00:00.000Z,RELIANCE.NS,"Reliance Industries",SELL,MIS,70,1278.50,1282.65,-290.50,78.76,-369.26,"Playground: Trailing SL",orb,ranging
+2026-12-11T04:00:00.000Z,RELIANCE.NS,"Reliance Industries",SELL,MIS,70,1276.50,1280.10,-252.00,78.71,-330.71,"Playground: Trailing SL",orb,trending
+2026-12-10T09:45:00.000Z,RELIANCE.NS,"Reliance Industries",SELL,MIS,70,1281.30,1282.15,-59.50,78.82,-138.32,"Playground: Trailing SL",orb,trending
+2026-12-10T08:45:00.000Z,RELIANCE.NS,"Reliance Industries",SELL,MIS,35,1285.10,1284.60,17.50,47.69,-30.19,"Playground: Trailing SL",orb,trending
+2026-12-10T08:30:00.000Z,RELIANCE.NS,"Reliance Industries",SELL,MIS,35,1285.10,1280.85,148.75,47.64,101.11,"Playground: Partial 50% Booked",orb,trending
+2026-12-10T08:15:00.000Z,RELIANCE.NS,"Reliance Industries",SELL,MIS,69,1294.40,1287.90,448.50,78.65,369.85,"Playground: Target Hit",orb,trending
+2026-12-10T08:00:00.000Z,RELIANCE.NS,"Reliance Industries",SELL,MIS,68,1302.10,1294.80,496.40,78.37,418.03,"Playground: Target Hit",orb,trending
+2026-12-09T09:30:00.000Z,RELIANCE.NS,"Reliance Industries",SELL,MIS,68,1309.70,1314.40,-319.60,78.61,-398.21,"Playground: Stop-Loss",orb,trending
+2026-12-09T08:15:00.000Z,RELIANCE.NS,"Reliance Industries",SELL,MIS,34,1307.70,1303.60,139.40,47.09,92.31,"Playground: Trailing SL",orb,trending
+2026-12-09T07:45:00.000Z,RELIANCE.NS,"Reliance Industries",SELL,MIS,34,1307.70,1301.60,207.40,47.06,160.34,"Playground: Partial 50% Booked",orb,trending
+2026-12-09T03:45:00.000Z,RELIANCE.NS,"Reliance Industries",SELL,MIS,34,1331.05,1326.00,171.70,47.92,123.78,"Playground: Trailing SL",vwap,ranging
+2026-12-08T09:30:00.000Z,RELIANCE.NS,"Reliance Industries",SELL,MIS,33,1331.05,1324.00,232.65,46.48,186.17,"Playground: Partial 50% Booked",vwap,ranging
+2026-12-08T07:30:00.000Z,RELIANCE.NS,"Reliance Industries",BUY,MIS,67,1337.25,1330.20,-472.35,78.64,-550.99,"Playground: Stop-Loss",vwap,trending
+2026-12-15T03:45:00.000Z,RELIANCE.NS,"Reliance Industries",SELL,MIS,107,1277.70,1290.00,-1316.10,95.47,-1411.57,"Playground: Stop-Loss",orb,ranging
+2026-12-14T07:00:00.000Z,RELIANCE.NS,"Reliance Industries",SELL,MIS,108,1278.50,1285.00,-702.00,95.91,-797.91,"Playground: Trailing SL",orb,ranging
+2026-12-11T03:45:00.000Z,RELIANCE.NS,"Reliance Industries",SELL,MIS,109,1276.50,1279.90,-370.60,96.26,-466.86,"Playground: Trailing SL",orb,trending
+2026-12-10T09:45:00.000Z,RELIANCE.NS,"Reliance Industries",SELL,MIS,109,1281.30,1283.90,-283.40,96.44,-379.84,"Playground: Trailing SL",orb,trending
+2026-12-10T08:45:00.000Z,RELIANCE.NS,"Reliance Industries",SELL,MIS,109,1285.10,1286.20,-119.90,96.58,-216.48,"Playground: Trailing SL",orb,trending
+2026-12-10T08:15:00.000Z,RELIANCE.NS,"Reliance Industries",SELL,MIS,105,1302.10,1285.90,1701.00,95.27,1605.73,"Playground: Target Hit",orb,trending
+2026-12-09T08:15:00.000Z,RELIANCE.NS,"Reliance Industries",SELL,MIS,105,1307.70,1309.00,-136.50,95.60,-232.10,"Playground: Trailing SL",orb,trending
+2026-12-09T03:45:00.000Z,RELIANCE.NS,"Reliance Industries",SELL,MIS,104,1326.95,1326.55,41.60,95.84,-54.24,"Playground: Trailing SL",orb,ranging
+2026-12-08T09:00:00.000Z,RELIANCE.NS,"Reliance Industries",BUY,MIS,100,1337.25,1326.65,-1060.00,94.03,-1154.03,"Playground: Stop-Loss",vwap,trending
+2026-12-15T04:00:00.000Z,TATAMOTORS.NS,"Tata Motors Ltd",SELL,MIS,182,749.20,750.15,-172.90,95.27,-268.17,"Playground: Trailing SL",vwap,ranging
+2026-12-14T09:45:00.000Z,TATAMOTORS.NS,"Tata Motors Ltd",BUY,MIS,182,754.15,751.85,-418.60,95.46,-514.06,"Playground: Trailing SL",orb,ranging
+2026-12-14T08:50:00.000Z,TATAMOTORS.NS,"Tata Motors Ltd",BUY,MIS,182,755.25,752.40,-518.70,95.50,-614.20,"Playground: Stop-Loss",orb,ranging
+2026-12-14T07:55:00.000Z,TATAMOTORS.NS,"Tata Motors Ltd",BUY,MIS,183,756.25,754.05,-402.60,95.86,-498.46,"Playground: Trailing SL",orb,trending
+2026-12-14T07:30:00.000Z,TATAMOTORS.NS,"Tata Motors Ltd",BUY,MIS,184,756.85,754.70,-395.60,96.17,-491.77,"Playground: Trailing SL",orb,trending
+2026-12-14T07:05:00.000Z,TATAMOTORS.NS,"Tata Motors Ltd",BUY,MIS,185,755.50,754.30,-222.00,96.40,-318.40,"Playground: Trailing SL",orb,trending
+2026-12-15T07:15:00.000Z,TATAMOTORS.NS,"Tata Motors Ltd",SELL,MIS,109,1272.80,1277.50,-512.30,96.13,-608.43,"Playground: Stop-Loss",orb,ranging
+2026-12-15T09:30:00.000Z,TATAMOTORS.NS,"Tata Motors Ltd",SELL,MIS,109,1272.90,1277.10,-457.80,96.13,-553.93,"Playground: Trailing SL",orb,ranging
+2026-12-16T09:30:00.000Z,TATAMOTORS.NS,"Tata Motors Ltd",SELL,MIS,55,1249.60,1242.70,379.50,71.40,308.10,"Playground: Partial 50% Booked",orb,trending
+2026-12-17T03:45:00.000Z,TATAMOTORS.NS,"Tata Motors Ltd",SELL,MIS,55,1249.60,1246.50,170.50,71.41,99.09,"Playground: Trailing SL",orb,trending
+2026-12-17T04:15:00.000Z,TATAMOTORS.NS,"Tata Motors Ltd",SELL,MIS,56,1237.70,1231.60,341.60,71.61,269.99,"Playground: Partial 50% Booked",orb,trending
+2026-12-17T05:45:00.000Z,TATAMOTORS.NS,"Tata Motors Ltd",SELL,MIS,56,1237.70,1227.80,554.40,71.59,482.81,"Playground: Target Hit",orb,trending
+2026-12-18T05:00:00.000Z,TATAMOTORS.NS,"Tata Motors Ltd",BUY,MIS,56,1246.50,1256.40,554.40,71.96,482.44,"Playground: Partial 50% Booked",vwap,trending
+2026-12-18T05:15:00.000Z,TATAMOTORS.NS,"Tata Motors Ltd",BUY,MIS,56,1246.50,1260.50,784.00,72.03,711.97,"Playground: Target Hit",vwap,trending
+2026-12-18T05:45:00.000Z,TATAMOTORS.NS,"Tata Motors Ltd",BUY,MIS,112,1260.60,1254.70,-660.80,96.77,-757.57,"Playground: Stop-Loss",orb,trending
+2026-12-18T10:00:00.000Z,TATAMOTORS.NS,"Tata Motors Ltd",BUY,MIS,111,1255.50,1245.50,-1110.00,96.00,-1206.00,"Playground: Trailing SL",orb,trending
+2026-12-18T10:00:00.000Z,TATAMOTORS.NS,"Tata Motors Ltd",BUY,MIS,111,1255.50,1245.50,-1110.00,96.00,-1206.00,"Playground: Trailing SL",orb,trending
+2026-12-18T05:45:00.000Z,TATAMOTORS.NS,"Tata Motors Ltd",BUY,MIS,112,1260.60,1254.70,-660.80,96.77,-757.57,"Playground: Stop-Loss",orb,trending
+2026-12-18T05:15:00.000Z,TATAMOTORS.NS,"Tata Motors Ltd",BUY,MIS,56,1246.50,1260.50,784.00,72.03,711.97,"Playground: Target Hit",vwap,trending
+2026-12-18T05:00:00.000Z,TATAMOTORS.NS,"Tata Motors Ltd",BUY,MIS,56,1246.50,1256.40,554.40,71.96,482.44,"Playground: Partial 50% Booked",vwap,trending
+2026-12-17T05:45:00.000Z,RELIANCE.NS,"Reliance Industries",SELL,MIS,56,1237.70,1227.80,554.40,71.59,482.81,"Playground: Target Hit",orb,trending
+2026-12-17T04:15:00.000Z,RELIANCE.NS,"Reliance Industries",SELL,MIS,56,1237.70,1231.60,341.60,71.61,269.99,"Playground: Partial 50% Booked",orb,trending
+2026-12-17T03:45:00.000Z,RELIANCE.NS,"Reliance Industries",SELL,MIS,55,1249.60,1246.50,170.50,71.41,99.09,"Playground: Trailing SL",orb,trending
+2026-12-16T09:30:00.000Z,RELIANCE.NS,"Reliance Industries",SELL,MIS,55,1249.60,1242.70,379.50,71.40,308.10,"Playground: Partial 50% Booked",orb,trending
+2026-12-15T09:30:00.000Z,RELIANCE.NS,"Reliance Industries",SELL,MIS,109,1272.90,1277.10,-457.80,96.13,-553.93,"Playground: Trailing SL",orb,ranging
+2026-12-15T07:15:00.000Z,RELIANCE.NS,"Reliance Industries",SELL,MIS,109,1272.80,1277.50,-512.30,96.13,-608.43,"Playground: Stop-Loss",orb,ranging
+2026-12-15T07:15:00.000Z,RELIANCE.NS,"Reliance Industries",SELL,MIS,109,1272.80,1277.50,-512.30,96.13,-608.43,"Playground: Stop-Loss",orb,ranging
+2026-12-15T09:30:00.000Z,RELIANCE.NS,"Reliance Industries",SELL,MIS,109,1272.90,1277.10,-457.80,96.13,-553.93,"Playground: Trailing SL",orb,ranging
+2026-12-16T09:30:00.000Z,RELIANCE.NS,"Reliance Industries",SELL,MIS,55,1249.60,1242.70,379.50,71.40,308.10,"Playground: Partial 50% Booked",orb,trending
+2026-12-17T03:45:00.000Z,RELIANCE.NS,"Reliance Industries",SELL,MIS,55,1249.60,1246.50,170.50,71.41,99.09,"Playground: Trailing SL",orb,trending
+2026-12-17T04:15:00.000Z,RELIANCE.NS,"Reliance Industries",SELL,MIS,56,1237.70,1231.60,341.60,71.61,269.99,"Playground: Partial 50% Booked",orb,trending
+2026-12-17T05:45:00.000Z,RELIANCE.NS,"Reliance Industries",SELL,MIS,56,1237.70,1227.80,554.40,71.59,482.81,"Playground: Target Hit",orb,trending
+2026-12-18T05:00:00.000Z,RELIANCE.NS,"Reliance Industries",BUY,MIS,56,1246.50,1256.40,554.40,71.96,482.44,"Playground: Partial 50% Booked",vwap,trending
+2026-12-18T05:15:00.000Z,RELIANCE.NS,"Reliance Industries",BUY,MIS,56,1246.50,1260.50,784.00,72.03,711.97,"Playground: Target Hit",vwap,trending
+2026-12-18T05:45:00.000Z,RELIANCE.NS,"Reliance Industries",BUY,MIS,112,1260.60,1254.70,-660.80,96.77,-757.57,"Playground: Stop-Loss",orb,trending
+2026-12-18T10:00:00.000Z,RELIANCE.NS,"Reliance Industries",BUY,MIS,111,1255.50,1245.50,-1110.00,96.00,-1206.00,"Playground: Trailing SL",orb,trending
+2026-12-15T07:15:00.000Z,RELIANCE.NS,"Reliance Industries",SELL,MIS,109,1272.80,1277.50,-512.30,96.13,-608.43,"Playground: Stop-Loss",orb,ranging
+2026-12-15T09:30:00.000Z,RELIANCE.NS,"Reliance Industries",SELL,MIS,109,1272.90,1277.10,-457.80,96.13,-553.93,"Playground: Trailing SL",orb,ranging
+2026-12-16T09:30:00.000Z,RELIANCE.NS,"Reliance Industries",SELL,MIS,55,1249.60,1242.70,379.50,71.40,308.10,"Playground: Partial 50% Booked",orb,trending
+2026-12-17T03:45:00.000Z,RELIANCE.NS,"Reliance Industries",SELL,MIS,55,1249.60,1246.50,170.50,71.41,99.09,"Playground: Trailing SL",orb,trending
+2026-12-17T04:15:00.000Z,RELIANCE.NS,"Reliance Industries",SELL,MIS,56,1237.70,1231.60,341.60,71.61,269.99,"Playground: Partial 50% Booked",orb,trending
+2026-12-17T05:45:00.000Z,RELIANCE.NS,"Reliance Industries",SELL,MIS,56,1237.70,1227.80,554.40,71.59,482.81,"Playground: Target Hit",orb,trending
+2026-12-18T05:00:00.000Z,RELIANCE.NS,"Reliance Industries",BUY,MIS,56,1246.50,1256.40,554.40,71.96,482.44,"Playground: Partial 50% Booked",vwap,trending
+2026-12-18T05:15:00.000Z,RELIANCE.NS,"Reliance Industries",BUY,MIS,56,1246.50,1260.50,784.00,72.03,711.97,"Playground: Target Hit",vwap,trending
+2026-12-18T05:45:00.000Z,RELIANCE.NS,"Reliance Industries",BUY,MIS,112,1260.60,1254.70,-660.80,96.77,-757.57,"Playground: Stop-Loss",orb,trending
+2026-12-18T10:00:00.000Z,RELIANCE.NS,"Reliance Industries",BUY,MIS,111,1255.50,1245.50,-1110.00,96.00,-1206.00,"Playground: Trailing SL",orb,trending
+2026-12-18T10:00:00.000Z,RELIANCE.NS,"Reliance Industries",BUY,MIS,111,1255.50,1245.50,-1110.00,96.00,-1206.00,"Playground: Trailing SL",orb,trending
+2026-12-18T05:45:00.000Z,RELIANCE.NS,"Reliance Industries",BUY,MIS,111,1260.60,1254.70,-654.90,96.33,-751.23,"Playground: Stop-Loss",orb,trending
+2026-12-18T05:15:00.000Z,RELIANCE.NS,"Reliance Industries",BUY,MIS,56,1246.50,1260.50,784.00,72.03,711.97,"Playground: Target Hit",vwap,trending
+2026-12-18T05:00:00.000Z,RELIANCE.NS,"Reliance Industries",BUY,MIS,55,1246.50,1256.40,544.50,71.52,472.98,"Playground: Partial 50% Booked",vwap,trending
+2026-12-17T05:45:00.000Z,RELIANCE.NS,"Reliance Industries",SELL,MIS,56,1237.70,1227.80,554.40,71.59,482.81,"Playground: Target Hit",orb,trending
+2026-12-17T04:15:00.000Z,RELIANCE.NS,"Reliance Industries",SELL,MIS,55,1237.70,1231.60,335.50,71.17,264.33,"Playground: Partial 50% Booked",orb,trending
+2026-12-17T03:45:00.000Z,RELIANCE.NS,"Reliance Industries",SELL,MIS,112,1239.20,1246.50,-817.60,96.17,-913.77,"Playground: Stop-Loss",orb,trending
+2026-12-16T09:45:00.000Z,RELIANCE.NS,"Reliance Industries",SELL,MIS,110,1249.60,1238.60,1210.00,95.57,1114.43,"Playground: Target Hit",orb,trending
+2026-12-16T05:15:00.000Z,RELIANCE.NS,"Reliance Industries",SELL,MIS,110,1256.10,1261.40,-583.00,95.94,-678.94,"Playground: Trailing SL",orb,ranging
+2026-12-15T09:30:00.000Z,RELIANCE.NS,"Reliance Industries",SELL,MIS,108,1276.00,1277.10,-118.80,95.78,-214.58,"Playground: Trailing SL",vwap,ranging
+2026-12-15T07:30:00.000Z,RELIANCE.NS,"Reliance Industries",SELL,MIS,109,1272.80,1278.50,-621.30,96.14,-717.44,"Playground: Stop-Loss",orb,ranging
+2026-12-18T10:00:00.000Z,TATAMOTORS.NS,"Tata Motors Ltd",SELL,MIS,171,738.00,734.95,521.55,91.64,429.91,"Playground: Session Close",vwap,trending
+2026-12-18T08:30:00.000Z,TATAMOTORS.NS,"Tata Motors Ltd",SELL,MIS,175,736.75,741.35,-805.00,92.70,-897.70,"Playground: Trailing SL",orb,trending
+2026-12-18T07:00:00.000Z,TATAMOTORS.NS,"Tata Motors Ltd",SELL,MIS,95,739.30,739.20,9.50,71.95,-62.45,"Playground: Trailing SL",vwap,trending
+2026-12-18T06:45:00.000Z,TATAMOTORS.NS,"Tata Motors Ltd",SELL,MIS,94,739.30,734.15,484.10,71.66,412.44,"Playground: Partial 50% Booked",vwap,trending
+2026-12-18T04:00:00.000Z,TATAMOTORS.NS,"Tata Motors Ltd",SELL,MIS,92,751.35,738.85,1150.00,71.49,1078.51,"Playground: Target Hit",orb,ranging
+2026-12-17T08:30:00.000Z,TATAMOTORS.NS,"Tata Motors Ltd",SELL,MIS,91,751.35,746.20,468.65,71.27,397.38,"Playground: Partial 50% Booked",orb,ranging
+2026-12-17T06:45:00.000Z,TATAMOTORS.NS,"Tata Motors Ltd",SELL,MIS,52,757.70,755.55,111.80,41.74,70.06,"Playground: Trailing SL",vwap,ranging
+2026-12-17T06:15:00.000Z,TATAMOTORS.NS,"Tata Motors Ltd",SELL,MIS,52,757.70,746.00,608.40,41.53,566.87,"Playground: Partial 50% Booked",vwap,ranging
+2026-12-16T10:00:00.000Z,TATAMOTORS.NS,"Tata Motors Ltd",SELL,MIS,107,760.95,762.90,-208.65,75.91,-284.56,"Playground: Trailing SL",orb,ranging
+2026-12-16T09:15:00.000Z,TATAMOTORS.NS,"Tata Motors Ltd",SELL,MIS,108,759.75,764.10,-469.80,76.15,-545.95,"Playground: Trailing SL",orb,ranging
+2026-12-16T08:15:00.000Z,TATAMOTORS.NS,"Tata Motors Ltd",SELL,MIS,113,760.50,764.30,-429.40,77.52,-506.92,"Playground: Trailing SL",orb,ranging
+2026-12-16T06:00:00.000Z,TATAMOTORS.NS,"Tata Motors Ltd",SELL,MIS,86,768.20,767.30,77.40,70.03,7.37,"Playground: Trailing SL",supertrend,ranging
+2026-12-16T05:00:00.000Z,TATAMOTORS.NS,"Tata Motors Ltd",SELL,MIS,85,768.20,760.40,663.00,68.97,594.03,"Playground: Partial 50% Booked",supertrend,ranging
+2026-12-15T09:00:00.000Z,TATAMOTORS.NS,"Tata Motors Ltd",SELL,MIS,169,766.55,771.65,-861.90,92.92,-954.82,"Playground: Trailing SL",vwap,trending
+2026-12-15T07:00:00.000Z,TATAMOTORS.NS,"Tata Motors Ltd",SELL,MIS,163,766.65,769.20,-415.65,91.27,-506.92,"Playground: Trailing SL",vwap,trending
+2026-12-18T10:00:00.000Z,TATAMOTORS.NS,"Tata Motors Ltd",SELL,MIS,185,737.85,734.95,536.50,95.27,441.23,"Playground: Session Close",vwap,trending
+2026-12-18T08:30:00.000Z,TATAMOTORS.NS,"Tata Motors Ltd",SELL,MIS,180,736.75,741.35,-828.00,94.00,-922.00,"Playground: Trailing SL",orb,trending
+2026-12-18T07:00:00.000Z,TATAMOTORS.NS,"Tata Motors Ltd",SELL,MIS,186,739.30,739.20,18.60,95.66,-77.06,"Playground: Trailing SL",vwap,trending
+2026-12-18T05:00:00.000Z,TATAMOTORS.NS,"Tata Motors Ltd",SELL,MIS,195,740.45,743.60,-614.25,98.13,-712.38,"Playground: Trailing SL",orb,trending
+2026-12-18T03:45:00.000Z,TATAMOTORS.NS,"Tata Motors Ltd",SELL,MIS,96,749.20,740.60,825.60,72.49,753.11,"Playground: Target Hit",orb,trending
+2026-12-17T09:30:00.000Z,TATAMOTORS.NS,"Tata Motors Ltd",SELL,MIS,95,749.20,743.90,503.50,72.25,431.25,"Playground: Partial 50% Booked",orb,trending
+2026-12-17T06:15:00.000Z,TATAMOTORS.NS,"Tata Motors Ltd",SELL,MIS,188,752.95,746.00,1306.60,97.00,1209.60,"Playground: Target Hit",orb,ranging
+2026-12-17T05:30:00.000Z,TATAMOTORS.NS,"Tata Motors Ltd",SELL,MIS,184,758.80,751.80,1288.00,96.32,1191.68,"Playground: Target Hit",orb,ranging
+2026-12-08T07:30:00.000Z,TATAMOTORS.NS,"Tata Motors Ltd",BUY,MIS,168,811.40,809.05,-394.80,95.13,-489.93,"Playground: Trailing SL",vwap,ranging
+2026-12-08T06:15:00.000Z,TATAMOTORS.NS,"Tata Motors Ltd",BUY,MIS,170,811.95,807.20,-807.50,95.62,-903.12,"Playground: Trailing SL",vwap,ranging
+2026-12-07T09:45:00.000Z,TATAMOTORS.NS,"Tata Motors Ltd",BUY,MIS,172,810.90,805.85,-868.60,96.11,-964.71,"Playground: Stop-Loss",vwap,trending
+2026-12-07T09:15:00.000Z,TATAMOTORS.NS,"Tata Motors Ltd",BUY,MIS,172,810.40,809.30,-189.20,96.27,-285.47,"Playground: Trailing SL",vwap,trending
+2026-12-07T05:45:00.000Z,TATAMOTORS.NS,"Tata Motors Ltd",BUY,MIS,175,810.45,803.70,-1181.25,96.85,-1278.10,"Playground: Stop-Loss",vwap,trending
+2026-12-04T09:45:00.000Z,TATAMOTORS.NS,"Tata Motors Ltd",BUY,MIS,83,808.65,811.70,253.15,70.93,182.22,"Playground: Trailing SL",orb,trending
+2026-12-04T08:45:00.000Z,TATAMOTORS.NS,"Tata Motors Ltd",BUY,MIS,82,808.65,815.95,598.60,70.62,527.98,"Playground: Partial 50% Booked",orb,trending
+2026-12-04T07:15:00.000Z,TATAMOTORS.NS,"Tata Motors Ltd",BUY,MIS,88,796.35,805.50,805.20,72.13,733.07,"Playground: Target Hit",orb,trending
+2026-12-04T06:15:00.000Z,TATAMOTORS.NS,"Tata Motors Ltd",BUY,MIS,87,796.35,800.95,400.20,71.73,328.47,"Playground: Partial 50% Booked",orb,trending
+2026-12-03T09:30:00.000Z,TATAMOTORS.NS,"Tata Motors Ltd",SELL,MIS,88,789.30,786.60,237.60,71.67,165.93,"Playground: Trailing SL",orb,trending
+2026-12-03T09:00:00.000Z,TATAMOTORS.NS,"Tata Motors Ltd",SELL,MIS,87,789.30,783.90,469.80,71.37,398.43,"Playground: Partial 50% Booked",orb,trending
+2026-12-03T06:15:00.000Z,TATAMOTORS.NS,"Tata Motors Ltd",SELL,MIS,175,794.80,798.50,-647.50,96.27,-743.77,"Playground: Trailing SL",orb,trending
+2026-12-03T04:00:00.000Z,TATAMOTORS.NS,"Tata Motors Ltd",SELL,MIS,87,803.65,804.00,-30.45,71.84,-102.29,"Playground: Trailing SL",orb,trending
+2026-12-02T10:00:00.000Z,TATAMOTORS.NS,"Tata Motors Ltd",SELL,MIS,86,803.65,797.20,554.70,71.52,483.18,"Playground: Partial 50% Booked",orb,trending
+2026-12-02T07:00:00.000Z,TATAMOTORS.NS,"Tata Motors Ltd",SELL,MIS,173,808.20,811.40,-553.60,96.52,-650.12,"Playground: Trailing SL",orb,ranging
+2026-12-14T05:55:00.000Z,SBIN.NS,"State Bank of India",SELL,MIS,123,1116.65,1119.95,-405.90,95.64,-501.54,"Playground: Stop-Loss",orb,trending
+2026-12-14T05:15:00.000Z,SBIN.NS,"State Bank of India",SELL,MIS,123,1120.05,1121.45,-172.20,95.77,-267.97,"Playground: Trailing SL",orb,trending
+2026-12-14T03:45:00.000Z,SBIN.NS,"State Bank of India",BUY,MIS,123,1138.85,1121.15,-2177.10,95.95,-2273.05,"Playground: Trailing SL",orb,trending
+2026-12-11T08:10:00.000Z,SBIN.NS,"State Bank of India",BUY,MIS,62,1135.25,1135.25,0.00,72.01,-72.01,"Playground: Trailing SL",orb,trending
+2026-12-11T08:05:00.000Z,SBIN.NS,"State Bank of India",BUY,MIS,62,1135.25,1139.05,235.60,72.07,163.53,"Playground: Partial 50% Booked",orb,trending
+2026-12-11T07:25:00.000Z,SBIN.NS,"State Bank of India",BUY,MIS,62,1128.85,1136.05,446.40,72.00,374.40,"Playground: Target Hit",orb,ranging
+2026-12-11T07:15:00.000Z,SBIN.NS,"State Bank of India",BUY,MIS,62,1128.85,1134.45,347.20,71.97,275.23,"Playground: Partial 50% Booked",orb,ranging
+2026-12-11T06:50:00.000Z,SBIN.NS,"State Bank of India",SELL,MIS,124,1122.95,1126.95,-496.00,96.31,-592.31,"Playground: Stop-Loss",vwap,ranging
+2026-12-11T07:15:00.000Z,SBIN.NS,"State Bank of India",BUY,MIS,123,1128.85,1134.45,688.80,96.33,592.47,"Playground: Target Hit",orb,ranging
+2026-12-11T07:30:00.000Z,SBIN.NS,"State Bank of India",BUY,MIS,123,1134.55,1132.65,-233.70,96.32,-330.02,"Playground: Trailing SL",orb,ranging
+2026-12-11T08:05:00.000Z,SBIN.NS,"State Bank of India",BUY,MIS,61,1135.25,1139.05,231.80,71.67,160.13,"Playground: Partial 50% Booked",orb,trending
+2026-12-11T08:10:00.000Z,SBIN.NS,"State Bank of India",BUY,MIS,61,1135.25,1135.25,0.00,71.61,-71.61,"Playground: Trailing SL",orb,trending
+2026-12-14T03:45:00.000Z,SBIN.NS,"State Bank of India",BUY,MIS,122,1136.75,1121.15,-1903.20,95.53,-1998.73,"Playground: Trailing SL",orb,trending
+2026-12-14T04:10:00.000Z,SBIN.NS,"State Bank of India",SELL,MIS,121,1125.15,1128.65,-423.50,95.21,-518.71,"Playground: Stop-Loss",vwap,trending
+2026-12-14T05:55:00.000Z,SBIN.NS,"State Bank of India",SELL,MIS,122,1116.65,1119.95,-402.60,95.24,-497.84,"Playground: Stop-Loss",orb,trending
+2026-12-14T05:15:00.000Z,SBIN.NS,"State Bank of India",SELL,MIS,122,1120.05,1121.45,-170.80,95.37,-266.17,"Playground: Trailing SL",orb,trending
+2026-12-14T03:45:00.000Z,SBIN.NS,"State Bank of India",BUY,MIS,123,1138.85,1121.15,-2177.10,95.95,-2273.05,"Playground: Trailing SL",orb,trending
+2026-12-11T08:10:00.000Z,SBIN.NS,"State Bank of India",BUY,MIS,123,1135.25,1135.25,0.00,96.41,-96.41,"Playground: Trailing SL",orb,trending
+2026-12-11T07:20:00.000Z,SBIN.NS,"State Bank of India",BUY,MIS,124,1128.85,1131.35,310.00,96.62,213.38,"Playground: Trailing SL",orb,ranging
+2026-12-09T07:15:00.000Z,SBIN.NS,"State Bank of India",BUY,MIS,120,1135.95,1131.75,-504.00,95.10,-599.10,"Playground: Trailing SL",vwap,trending
+2026-12-09T04:30:00.000Z,SBIN.NS,"State Bank of India",BUY,MIS,121,1137.05,1130.65,-774.40,95.47,-869.87,"Playground: Stop-Loss",orb,trending
+2026-12-09T03:45:00.000Z,SBIN.NS,"State Bank of India",SELL,MIS,124,1127.15,1137.15,-1240.00,96.54,-1336.54,"Playground: Trailing SL",orb,trending
+2026-12-14T08:45:00.000Z,INFY.NS,"Infosys Ltd",SELL,MIS,117,1187.30,1184.15,368.55,96.14,272.41,"Playground: Trailing SL",orb,trending
+2026-12-14T08:45:00.000Z,INFY.NS,"Infosys Ltd",SELL,MIS,117,1187.30,1184.15,368.55,96.14,272.41,"Playground: Trailing SL",orb,trending
+2026-12-16T09:00:00.000Z,INFY.NS,"Infosys Ltd",SELL,MIS,125,1119.75,1122.35,-325.00,96.55,-421.55,"Playground: Trailing SL",orb,trending
+2026-12-18T03:55:00.000Z,INFY.NS,"Infosys Ltd",SELL,MIS,127,1095.85,1103.95,-1028.70,96.32,-1125.02,"Playground: Stop-Loss",orb,trending
+2026-12-17T06:45:00.000Z,ICICIBANK.NS,"ICICI Bank Ltd",BUY,MIS,82,1654.35,1652.35,-164.00,94.97,-258.97,"Playground: Trailing SL",orb,trending
+2026-12-17T05:45:00.000Z,ICICIBANK.NS,"ICICI Bank Ltd",BUY,MIS,82,1655.25,1650.65,-377.20,94.93,-472.13,"Playground: Trailing SL",orb,trending
+2026-12-17T03:45:00.000Z,ICICIBANK.NS,"ICICI Bank Ltd",SELL,MIS,84,1637.45,1644.55,-596.40,95.72,-692.12,"Playground: Trailing SL",orb,trending
+2026-12-16T09:00:00.000Z,ICICIBANK.NS,"ICICI Bank Ltd",SELL,MIS,84,1639.95,1644.55,-386.40,95.78,-482.18,"Playground: Trailing SL",orb,ranging
+2026-12-16T07:30:00.000Z,ICICIBANK.NS,"ICICI Bank Ltd",SELL,MIS,84,1646.55,1645.55,84.00,95.94,-11.94,"Playground: Trailing SL",orb,ranging
+2026-12-15T06:30:00.000Z,ICICIBANK.NS,"ICICI Bank Ltd",SELL,MIS,84,1659.95,1664.95,-420.00,96.37,-516.37,"Playground: Trailing SL",orb,ranging
+2026-12-15T05:15:00.000Z,ICICIBANK.NS,"ICICI Bank Ltd",SELL,MIS,84,1662.25,1661.65,50.40,96.41,-46.01,"Playground: Trailing SL",orb,trending
+2026-12-15T04:30:00.000Z,ICICIBANK.NS,"ICICI Bank Ltd",SELL,MIS,84,1660.25,1665.95,-478.80,96.39,-575.19,"Playground: Trailing SL",orb,trending
+2026-12-15T03:50:00.000Z,ICICIBANK.NS,"ICICI Bank Ltd",BUY,MIS,83,1674.15,1676.35,182.60,96.23,86.37,"Playground: Trailing SL",vwap,ranging
+2026-12-14T03:45:00.000Z,ICICIBANK.NS,"ICICI Bank Ltd",BUY,MIS,84,1673.95,1672.85,-92.40,96.73,-189.13,"Playground: Trailing SL",orb,trending
+2026-12-11T08:15:00.000Z,ICICIBANK.NS,"ICICI Bank Ltd",BUY,MIS,84,1674.65,1669.55,-428.40,96.66,-525.06,"Playground: Trailing SL",orb,trending
+2026-12-11T07:25:00.000Z,ICICIBANK.NS,"ICICI Bank Ltd",BUY,MIS,42,1657.95,1673.15,638.40,71.93,566.47,"Playground: Target Hit",orb,trending
+2026-12-11T07:15:00.000Z,ICICIBANK.NS,"ICICI Bank Ltd",BUY,MIS,42,1657.95,1671.05,550.20,71.90,478.30,"Playground: Partial 50% Booked",orb,trending
+2026-12-11T07:15:00.000Z,ICICIBANK.NS,"ICICI Bank Ltd",BUY,MIS,84,1655.05,1671.05,1344.00,96.58,1247.42,"Playground: Target Hit",macd,trending
+2026-12-11T08:15:00.000Z,ICICIBANK.NS,"ICICI Bank Ltd",BUY,MIS,84,1671.85,1669.55,-193.20,96.64,-289.84,"Playground: Trailing SL",macd,trending
+2026-12-14T03:45:00.000Z,ICICIBANK.NS,"ICICI Bank Ltd",BUY,MIS,84,1673.95,1672.85,-92.40,96.73,-189.13,"Playground: Trailing SL",orb,trending
+2026-12-14T05:50:00.000Z,ICICIBANK.NS,"ICICI Bank Ltd",SELL,MIS,84,1669.35,1670.15,-67.20,96.63,-163.83,"Playground: Trailing SL",macd,trending
+2026-12-15T03:50:00.000Z,ICICIBANK.NS,"ICICI Bank Ltd",BUY,MIS,84,1673.55,1676.35,235.20,96.81,138.39,"Playground: Trailing SL",macd,ranging
+2026-12-15T04:30:00.000Z,ICICIBANK.NS,"ICICI Bank Ltd",SELL,MIS,84,1660.25,1665.95,-478.80,96.39,-575.19,"Playground: Trailing SL",macd,trending
+2026-12-15T05:15:00.000Z,ICICIBANK.NS,"ICICI Bank Ltd",SELL,MIS,84,1662.25,1661.65,50.40,96.41,-46.01,"Playground: Trailing SL",macd,trending
+2026-12-15T06:30:00.000Z,ICICIBANK.NS,"ICICI Bank Ltd",SELL,MIS,84,1659.95,1664.95,-420.00,96.37,-516.37,"Playground: Trailing SL",orb,ranging
+2026-12-16T03:45:00.000Z,ICICIBANK.NS,"ICICI Bank Ltd",BUY,MIS,83,1675.25,1648.85,-2191.20,95.58,-2286.78,"Playground: Stop-Loss",macd,trending
+2026-12-11T07:00:00.000Z,ICICIBANK.NS,"ICICI Bank Ltd",BUY,MIS,84,1655.05,1661.75,562.80,96.36,466.44,"Playground: Target Hit",macd,trending
+2026-12-11T07:15:00.000Z,ICICIBANK.NS,"ICICI Bank Ltd",BUY,MIS,84,1662.95,1671.05,680.40,96.63,583.77,"Playground: Target Hit",macd,trending
+2026-12-11T08:10:00.000Z,ICICIBANK.NS,"ICICI Bank Ltd",BUY,MIS,42,1671.85,1677.25,226.80,72.01,154.79,"Playground: Partial 50% Booked",macd,trending
+2026-12-11T08:15:00.000Z,ICICIBANK.NS,"ICICI Bank Ltd",BUY,MIS,42,1671.85,1669.55,-96.60,71.92,-168.52,"Playground: Trailing SL",macd,trending
+2026-12-14T05:50:00.000Z,ICICIBANK.NS,"ICICI Bank Ltd",SELL,MIS,84,1669.35,1670.15,-67.20,96.63,-163.83,"Playground: Trailing SL",macd,trending
+2026-12-15T03:45:00.000Z,ICICIBANK.NS,"ICICI Bank Ltd",BUY,MIS,84,1673.55,1681.45,663.60,96.94,566.66,"Playground: Target Hit",macd,ranging
+2026-12-15T04:30:00.000Z,ICICIBANK.NS,"ICICI Bank Ltd",SELL,MIS,85,1660.25,1665.95,-484.50,96.97,-581.47,"Playground: Trailing SL",macd,trending
+2026-12-15T05:10:00.000Z,ICICIBANK.NS,"ICICI Bank Ltd",SELL,MIS,42,1662.25,1656.65,235.20,71.79,163.41,"Playground: Partial 50% Booked",macd,trending
+2026-12-15T05:15:00.000Z,ICICIBANK.NS,"ICICI Bank Ltd",SELL,MIS,42,1662.25,1661.65,25.20,71.80,-46.60,"Playground: Trailing SL",macd,trending
+2026-12-15T08:10:00.000Z,ICICIBANK.NS,"ICICI Bank Ltd",BUY,MIS,84,1675.25,1669.55,-478.80,96.66,-575.46,"Playground: Stop-Loss",macd,trending
+2026-12-16T07:30:00.000Z,ICICIBANK.NS,"ICICI Bank Ltd",SELL,MIS,85,1642.15,1645.55,-289.00,96.42,-385.42,"Playground: Trailing SL",macd,ranging
+2026-12-16T09:00:00.000Z,ICICIBANK.NS,"ICICI Bank Ltd",SELL,MIS,85,1639.95,1644.55,-391.00,96.36,-487.36,"Playground: Trailing SL",macd,ranging
+2026-12-17T03:45:00.000Z,ICICIBANK.NS,"ICICI Bank Ltd",SELL,MIS,85,1637.45,1644.55,-603.50,96.30,-699.80,"Playground: Trailing SL",macd,trending
+2026-12-17T05:45:00.000Z,ICICIBANK.NS,"ICICI Bank Ltd",BUY,MIS,83,1655.25,1650.65,-381.80,95.51,-477.31,"Playground: Trailing SL",macd,trending
+2026-12-17T06:40:00.000Z,ICICIBANK.NS,"ICICI Bank Ltd",BUY,MIS,83,1658.65,1653.85,-398.40,95.61,-494.01,"Playground: Stop-Loss",macd,trending
+2026-12-17T09:25:00.000Z,ICICIBANK.NS,"ICICI Bank Ltd",BUY,MIS,82,1656.65,1652.65,-328.00,94.99,-422.99,"Playground: Trailing SL",macd,ranging
+2026-12-09T06:00:00.000Z,ICICIBANK.NS,"ICICI Bank Ltd",SELL,MIS,5,25915.50,25967.90,-262.00,92.89,-354.89,"Playground: Trailing SL",macd,trending
+2026-12-09T09:00:00.000Z,ICICIBANK.NS,"ICICI Bank Ltd",SELL,MIS,5,25907.75,25950.50,-213.75,92.87,-306.62,"Playground: Trailing SL",macd,ranging
+2026-12-10T08:30:00.000Z,ICICIBANK.NS,"ICICI Bank Ltd",SELL,MIS,2,25832.10,25750.25,163.70,54.72,108.98,"Playground: Partial 50% Booked",macd,ranging
+2026-12-10T09:30:00.000Z,ICICIBANK.NS,"ICICI Bank Ltd",SELL,MIS,3,25832.10,25735.45,289.95,74.49,215.46,"Playground: Target Hit",macd,ranging
+2026-12-11T03:45:00.000Z,ICICIBANK.NS,"ICICI Bank Ltd",SELL,MIS,5,25712.15,25561.75,752.00,92.46,659.54,"Playground: Target Hit",macd,trending
+2026-12-11T06:00:00.000Z,ICICIBANK.NS,"ICICI Bank Ltd",SELL,MIS,5,25661.25,25712.00,-253.75,92.44,-346.19,"Playground: Trailing SL",macd,trending
+2026-12-11T09:00:00.000Z,ICICIBANK.NS,"ICICI Bank Ltd",BUY,MIS,5,25876.95,25874.80,-10.75,92.80,-103.55,"Playground: Trailing SL",macd,trending
+2026-12-14T03:45:00.000Z,ICICIBANK.NS,"ICICI Bank Ltd",BUY,MIS,3,25952.95,25920.20,-98.25,74.61,-172.86,"Playground: Trailing SL",macd,trending
+2026-12-14T03:45:00.000Z,ICICIBANK.NS,"ICICI Bank Ltd",BUY,MIS,2,25952.95,26034.65,163.40,55.15,108.25,"Playground: Partial 50% Booked",macd,trending
+2026-12-14T09:45:00.000Z,ICICIBANK.NS,"ICICI Bank Ltd",SELL,MIS,5,25845.00,25898.05,-265.25,92.76,-358.01,"Playground: Trailing SL",macd,trending
+2026-12-15T05:45:00.000Z,ICICIBANK.NS,"ICICI Bank Ltd",SELL,MIS,5,25842.15,25923.90,-408.75,92.77,-501.52,"Playground: Trailing SL",macd,ranging
+2026-12-15T08:30:00.000Z,ICICIBANK.NS,"ICICI Bank Ltd",BUY,MIS,5,25991.20,25926.90,-321.50,92.91,-414.41,"Playground: Trailing SL",macd,trending
+2026-12-16T04:15:00.000Z,ICICIBANK.NS,"ICICI Bank Ltd",SELL,MIS,5,25801.50,25706.05,477.25,92.64,384.61,"Playground: Target Hit",macd,trending
+2026-12-16T04:45:00.000Z,ICICIBANK.NS,"ICICI Bank Ltd",SELL,MIS,5,25738.75,25822.50,-418.75,92.59,-511.34,"Playground: Stop-Loss",macd,trending
+2026-12-16T06:45:00.000Z,ICICIBANK.NS,"ICICI Bank Ltd",SELL,MIS,2,25762.85,25695.70,134.30,54.58,79.72,"Playground: Partial 50% Booked",macd,trending
+2026-12-16T07:30:00.000Z,ICICIBANK.NS,"ICICI Bank Ltd",SELL,MIS,3,25762.85,25736.75,78.30,74.44,3.86,"Playground: Trailing SL",macd,trending
+2026-12-17T03:45:00.000Z,ICICIBANK.NS,"ICICI Bank Ltd",SELL,MIS,5,25653.75,25513.45,701.50,92.36,609.14,"Playground: Target Hit",macd,trending
+2026-12-17T04:15:00.000Z,ICICIBANK.NS,"ICICI Bank Ltd",SELL,MIS,2,25540.00,25466.40,147.20,54.11,93.09,"Playground: Partial 50% Booked",macd,trending
+2026-12-17T04:30:00.000Z,ICICIBANK.NS,"ICICI Bank Ltd",SELL,MIS,3,25540.00,25548.40,-25.20,74.21,-99.41,"Playground: Trailing SL",macd,trending
+2026-12-18T03:45:00.000Z,ICICIBANK.NS,"ICICI Bank Ltd",BUY,MIS,5,25672.80,25548.85,-619.75,92.26,-712.01,"Playground: Stop-Loss",macd,ranging
+2026-12-18T05:15:00.000Z,ICICIBANK.NS,"ICICI Bank Ltd",BUY,MIS,2,25662.50,25735.35,145.70,54.52,91.18,"Playground: Partial 50% Booked",macd,ranging
+2026-12-18T05:30:00.000Z,ICICIBANK.NS,"ICICI Bank Ltd",BUY,MIS,3,25662.50,25758.60,288.30,74.42,213.88,"Playground: Target Hit",macd,ranging
+2026-12-18T06:15:00.000Z,ICICIBANK.NS,"ICICI Bank Ltd",BUY,MIS,5,25769.40,25689.85,-397.75,92.50,-490.25,"Playground: Trailing SL",macd,ranging
+2026-12-18T10:00:00.000Z,ICICIBANK.NS,"ICICI Bank Ltd",BUY,MIS,5,25759.90,25718.25,-208.25,92.54,-300.79,"Playground: Trailing SL",macd,ranging
+2026-12-11T06:00:00.000Z,^NSEI,"NIFTY 50 Index",SELL,MIS,5,25661.25,25712.00,-253.75,92.44,-346.19,"Playground: Trailing SL",macd,trending
+2026-12-11T04:00:00.000Z,^NSEI,"NIFTY 50 Index",SELL,MIS,5,25657.70,25739.10,-407.00,92.44,-499.44,"Playground: Stop-Loss",macd,trending
+2026-12-11T03:45:00.000Z,^NSEI,"NIFTY 50 Index",SELL,MIS,3,25832.10,25690.60,424.50,74.49,350.01,"Playground: Target Hit",macd,ranging
+2026-12-10T08:30:00.000Z,^NSEI,"NIFTY 50 Index",SELL,MIS,2,25832.10,25750.25,163.70,54.72,108.98,"Playground: Partial 50% Booked",macd,ranging
+2026-12-10T03:45:00.000Z,^NSEI,"NIFTY 50 Index",SELL,MIS,5,25895.25,26007.70,-562.25,92.87,-655.12,"Playground: Stop-Loss",emaCross,ranging
+2026-12-09T09:00:00.000Z,^NSEI,"NIFTY 50 Index",SELL,MIS,5,25931.65,25950.50,-94.25,92.90,-187.15,"Playground: Trailing SL",emaCross,ranging
+2026-12-09T06:00:00.000Z,^NSEI,"NIFTY 50 Index",SELL,MIS,5,25915.50,25967.90,-262.00,92.89,-354.89,"Playground: Trailing SL",macd,trending
+2026-12-09T03:45:00.000Z,^NSEI,"NIFTY 50 Index",SELL,MIS,5,25927.95,26007.80,-399.25,92.92,-492.17,"Playground: Trailing SL",macd,trending

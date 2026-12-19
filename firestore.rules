@@ -1,0 +1,298 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Reusable Hardened Primitives ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isOwner(userId) {
+      return isVerifiedUser() && request.auth.uid == userId;
+    }
+
+    function parentPortfolioExists(userId) {
+      return exists(/databases/$(database)/documents/users/$(userId))
+        && get(/databases/$(database)/documents/users/$(userId)).data.ownerId == request.auth.uid;
+    }
+
+    // --- Validation Blueprints (Anti-Update-Gap) ---
+    function isValidUserPortfolio(data, userId) {
+      return data.keys().hasAll([
+          'ownerId', 'displayName', 'startingCapital', 'cashBalance',
+          'realizedPnl', 'totalCharges', 'tradingMode', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'displayName', 'startingCapital', 'cashBalance',
+          'realizedPnl', 'totalCharges', 'tradingMode', 'createdAt', 'updatedAt'
+        ])
+        && data.ownerId is string
+        && data.ownerId == request.auth.uid
+        && data.ownerId == userId
+        && isValidId(data.ownerId)
+        && data.displayName is string
+        && data.displayName.size() >= 1
+        && data.displayName.size() <= 80
+        && data.startingCapital is number
+        && data.startingCapital >= 1000
+        && data.startingCapital <= 100000000
+        && data.cashBalance is number
+        && data.cashBalance >= -100000000
+        && data.cashBalance <= 1000000000
+        && data.realizedPnl is number
+        && data.totalCharges is number
+        && data.totalCharges >= 0
+        && data.tradingMode is string
+        && data.tradingMode.size() <= 20
+        && data.tradingMode in ['intraday', 'swing', 'scalping']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidTradeRecord(data, userId) {
+      return data.keys().hasAll([
+          'ownerId', 'symbol', 'name', 'side', 'productType', 'quantity',
+          'entryPrice', 'exitPrice', 'grossPnl', 'charges', 'netPnl',
+          'exitReason', 'primaryStrategy', 'signals', 'regime',
+          'confidence', 'entryTime', 'exitTime', 'status', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'symbol', 'name', 'side', 'productType', 'quantity',
+          'entryPrice', 'exitPrice', 'grossPnl', 'charges', 'netPnl',
+          'exitReason', 'primaryStrategy', 'signals', 'regime',
+          'confidence', 'entryTime', 'exitTime', 'status', 'createdAt'
+        ])
+        && data.ownerId is string
+        && data.ownerId == request.auth.uid
+        && data.ownerId == userId
+        && isValidId(data.ownerId)
+        && data.symbol is string
+        && data.symbol.size() >= 1
+        && data.symbol.size() <= 32
+        && data.symbol.matches('^[A-Z0-9._^\\-]+$')
+        && data.name is string
+        && data.name.size() >= 1
+        && data.name.size() <= 80
+        && data.side is string
+        && data.side.size() <= 4
+        && data.side in ['BUY', 'SELL']
+        && data.productType is string
+        && data.productType.size() <= 4
+        && data.productType in ['MIS', 'CNC']
+        && data.quantity is number
+        && data.quantity > 0
+        && data.quantity <= 1000000
+        && data.entryPrice is number
+        && data.entryPrice > 0
+        && data.exitPrice is number
+        && data.exitPrice > 0
+        && data.grossPnl is number
+        && data.charges is number
+        && data.charges >= 0
+        && data.netPnl is number
+        && data.exitReason is string
+        && data.exitReason.size() >= 1
+        && data.exitReason.size() <= 64
+        && data.primaryStrategy is string
+        && data.primaryStrategy.size() >= 1
+        && data.primaryStrategy.size() <= 40
+        && data.signals is list
+        && data.signals.size() >= 1
+        && data.signals.size() <= 8
+        && data.signals[0] is string
+        && data.signals[0].size() >= 1
+        && data.signals[0].size() <= 40
+        && data.regime is string
+        && data.regime.size() <= 20
+        && data.regime in ['trending', 'ranging', 'volatile']
+        && data.confidence is number
+        && data.confidence >= 0
+        && data.confidence <= 100
+        && data.entryTime is number
+        && data.exitTime is number
+        && data.exitTime >= data.entryTime
+        && data.status is string
+        && data.status.size() <= 12
+        && data.status == 'closed'
+        && data.createdAt is timestamp;
+    }
+
+    function isValidWeightsMap(w) {
+      return w is map
+        && w.keys().hasAll(['orb', 'vwap', 'supertrend', 'emaCross', 'rsi', 'macd', 'bollinger', 'cpr'])
+        && w.keys().hasOnly(['orb', 'vwap', 'supertrend', 'emaCross', 'rsi', 'macd', 'bollinger', 'cpr'])
+        && w.orb is number && w.orb >= 0 && w.orb <= 2.5
+        && w.vwap is number && w.vwap >= 0 && w.vwap <= 2.5
+        && w.supertrend is number && w.supertrend >= 0 && w.supertrend <= 2.5
+        && w.emaCross is number && w.emaCross >= 0 && w.emaCross <= 2.5
+        && w.rsi is number && w.rsi >= 0 && w.rsi <= 2.5
+        && w.macd is number && w.macd >= 0 && w.macd <= 2.5
+        && w.bollinger is number && w.bollinger >= 0 && w.bollinger <= 2.5
+        && w.cpr is number && w.cpr >= 0 && w.cpr <= 2.5;
+    }
+
+    function isValidModelProfile(data, userId) {
+      return data.keys().hasAll([
+          'ownerId', 'name', 'weights', 'stopLossAtrMult', 'takeProfitRr',
+          'minConfidence', 'winRate', 'profitFactor', 'maxDrawdownPct',
+          'tradesAnalyzed', 'candlesAnalyzed', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'name', 'weights', 'stopLossAtrMult', 'takeProfitRr',
+          'minConfidence', 'winRate', 'profitFactor', 'maxDrawdownPct',
+          'tradesAnalyzed', 'candlesAnalyzed', 'createdAt', 'updatedAt'
+        ])
+        && data.ownerId is string
+        && data.ownerId == request.auth.uid
+        && data.ownerId == userId
+        && isValidId(data.ownerId)
+        && data.name is string
+        && data.name.size() >= 1
+        && data.name.size() <= 64
+        && isValidWeightsMap(data.weights)
+        && data.stopLossAtrMult is number
+        && data.stopLossAtrMult >= 0.5
+        && data.stopLossAtrMult <= 5.0
+        && data.takeProfitRr is number
+        && data.takeProfitRr >= 1.0
+        && data.takeProfitRr <= 6.0
+        && data.minConfidence is number
+        && data.minConfidence >= 30
+        && data.minConfidence <= 95
+        && data.winRate is number
+        && data.winRate >= 0
+        && data.winRate <= 100
+        && data.profitFactor is number
+        && data.profitFactor >= 0
+        && data.profitFactor <= 100
+        && data.maxDrawdownPct is number
+        && data.maxDrawdownPct >= 0
+        && data.maxDrawdownPct <= 100
+        && data.tradesAnalyzed is number
+        && data.tradesAnalyzed >= 0
+        && data.candlesAnalyzed is number
+        && data.candlesAnalyzed >= 0
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // --- Collection Rules ---
+
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
+
+      allow create: if isOwner(userId)
+        && isValidId(userId)
+        && isValidUserPortfolio(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isOwner(userId)
+        && isValidId(userId)
+        && isValidUserPortfolio(incoming(), userId)
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'cashBalance', 'realizedPnl', 'totalCharges', 'tradingMode', 'updatedAt'
+          ])
+          ||
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'startingCapital', 'cashBalance', 'realizedPnl', 'totalCharges', 'updatedAt'
+          ])
+        );
+
+      allow delete: if false;
+
+      match /trades/{tradeId} {
+        allow get: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(tradeId)
+          && existing().ownerId == request.auth.uid
+          && parentPortfolioExists(userId);
+
+        allow list: if isOwner(userId)
+          && existing().ownerId == request.auth.uid
+          && parentPortfolioExists(userId);
+
+        allow create: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(tradeId)
+          && isValidTradeRecord(incoming(), userId)
+          && incoming().createdAt == request.time
+          && parentPortfolioExists(userId);
+
+        allow update: if false;
+
+        allow delete: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(tradeId)
+          && existing().ownerId == request.auth.uid
+          && parentPortfolioExists(userId);
+      }
+
+      match /modelProfiles/{profileId} {
+        allow get: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(profileId)
+          && existing().ownerId == request.auth.uid
+          && parentPortfolioExists(userId);
+
+        allow list: if isOwner(userId)
+          && existing().ownerId == request.auth.uid
+          && parentPortfolioExists(userId);
+
+        allow create: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(profileId)
+          && isValidModelProfile(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && parentPortfolioExists(userId);
+
+        allow update: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(profileId)
+          && isValidModelProfile(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && parentPortfolioExists(userId)
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'name', 'weights', 'stopLossAtrMult', 'takeProfitRr',
+            'minConfidence', 'winRate', 'profitFactor', 'maxDrawdownPct',
+            'tradesAnalyzed', 'candlesAnalyzed', 'updatedAt'
+          ]);
+
+        allow delete: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(profileId)
+          && existing().ownerId == request.auth.uid
+          && parentPortfolioExists(userId);
+      }
+    }
+  }
+}

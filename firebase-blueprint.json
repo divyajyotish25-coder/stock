@@ -1,0 +1,292 @@
+{
+  "entities": {
+    "UserPortfolio": {
+      "title": "UserPortfolio",
+      "description": "Private paper trading portfolio state and risk configuration owned by a single signed-in trader.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the portfolio owner."
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "description": "Display name of the trader."
+        },
+        "startingCapital": {
+          "type": "number",
+          "description": "Initial paper capital in INR."
+        },
+        "cashBalance": {
+          "type": "number",
+          "description": "Current available paper cash balance in INR."
+        },
+        "realizedPnl": {
+          "type": "number",
+          "description": "Cumulative net realized P&L in INR after statutory charges."
+        },
+        "totalCharges": {
+          "type": "number",
+          "description": "Cumulative Indian brokerage, STT, GST, and stamp duty paid in INR."
+        },
+        "tradingMode": {
+          "type": "string",
+          "enum": ["intraday", "swing", "scalping"],
+          "maxLength": 20,
+          "description": "Active trading profile mode."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when portfolio was initialized."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the latest portfolio update."
+        }
+      },
+      "required": [
+        "ownerId",
+        "displayName",
+        "startingCapital",
+        "cashBalance",
+        "realizedPnl",
+        "totalCharges",
+        "tradingMode",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "TradeRecord": {
+      "title": "TradeRecord",
+      "description": "Completed NSE paper trade persisted for journaling and strategy model training.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the trader."
+        },
+        "symbol": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32,
+          "pattern": "^[A-Z0-9._^\\-]+$",
+          "description": "NSE stock or index symbol."
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "description": "Human-readable company or index name."
+        },
+        "side": {
+          "type": "string",
+          "enum": ["BUY", "SELL"],
+          "maxLength": 4,
+          "description": "Trade direction."
+        },
+        "productType": {
+          "type": "string",
+          "enum": ["MIS", "CNC"],
+          "maxLength": 4,
+          "description": "NSE order product type (MIS Intraday or CNC Delivery)."
+        },
+        "quantity": {
+          "type": "number",
+          "description": "Executed share quantity."
+        },
+        "entryPrice": {
+          "type": "number",
+          "description": "Executed entry price in INR."
+        },
+        "exitPrice": {
+          "type": "number",
+          "description": "Executed exit price in INR."
+        },
+        "grossPnl": {
+          "type": "number",
+          "description": "Gross profit or loss in INR before charges."
+        },
+        "charges": {
+          "type": "number",
+          "description": "Total Indian statutory and brokerage charges in INR."
+        },
+        "netPnl": {
+          "type": "number",
+          "description": "Net profit or loss in INR after charges."
+        },
+        "exitReason": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "Reason the trade closed (e.g. Target Hit, Trailing SL, Hard SL, Manual)."
+        },
+        "primaryStrategy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40,
+          "description": "Highest-weight strategy that triggered entry."
+        },
+        "signals": {
+          "type": "array",
+          "description": "Bounded list of up to 8 strategy keys active at entry."
+        },
+        "regime": {
+          "type": "string",
+          "enum": ["trending", "ranging", "volatile"],
+          "maxLength": 20,
+          "description": "Detected market regime at entry."
+        },
+        "confidence": {
+          "type": "number",
+          "description": "Ensemble signal confidence score (0-100)."
+        },
+        "entryTime": {
+          "type": "number",
+          "description": "Epoch milliseconds at entry."
+        },
+        "exitTime": {
+          "type": "number",
+          "description": "Epoch milliseconds at exit."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["closed"],
+          "maxLength": 12,
+          "description": "Immutable terminal state of a logged trade."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the record was persisted."
+        }
+      },
+      "required": [
+        "ownerId",
+        "symbol",
+        "name",
+        "side",
+        "productType",
+        "quantity",
+        "entryPrice",
+        "exitPrice",
+        "grossPnl",
+        "charges",
+        "netPnl",
+        "exitReason",
+        "primaryStrategy",
+        "signals",
+        "regime",
+        "confidence",
+        "entryTime",
+        "exitTime",
+        "status",
+        "createdAt"
+      ]
+    },
+    "ModelProfile": {
+      "title": "ModelProfile",
+      "description": "Adaptive strategy weights and risk parameters learned from historical NSE candles and trade history.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the owner."
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "Profile label for this trained parameter set."
+        },
+        "weights": {
+          "type": "object",
+          "description": "Map of the 8 strategy keys to normalized weights (0 to 2.5)."
+        },
+        "stopLossAtrMult": {
+          "type": "number",
+          "description": "ATR stop-loss multiplier."
+        },
+        "takeProfitRr": {
+          "type": "number",
+          "description": "Target risk-to-reward multiple."
+        },
+        "minConfidence": {
+          "type": "number",
+          "description": "Minimum ensemble confidence required to enter (40-90)."
+        },
+        "winRate": {
+          "type": "number",
+          "description": "Evaluated win rate percentage (0-100)."
+        },
+        "profitFactor": {
+          "type": "number",
+          "description": "Evaluated profit factor."
+        },
+        "maxDrawdownPct": {
+          "type": "number",
+          "description": "Evaluated maximum drawdown percentage."
+        },
+        "tradesAnalyzed": {
+          "type": "number",
+          "description": "Number of real/simulated trades included in training."
+        },
+        "candlesAnalyzed": {
+          "type": "number",
+          "description": "Number of historical NSE candles evaluated."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server update timestamp."
+        }
+      },
+      "required": [
+        "ownerId",
+        "name",
+        "weights",
+        "stopLossAtrMult",
+        "takeProfitRr",
+        "minConfidence",
+        "winRate",
+        "profitFactor",
+        "maxDrawdownPct",
+        "tradesAnalyzed",
+        "candlesAnalyzed",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserPortfolio" },
+      "description": "Private paper trading portfolio owned by userId."
+    },
+    "/users/{userId}/trades/{tradeId}": {
+      "schema": { "$ref": "#/entities/TradeRecord" },
+      "description": "Completed paper trades belonging to userId, used for trade history and adaptive model training."
+    },
+    "/users/{userId}/modelProfiles/{profileId}": {
+      "schema": { "$ref": "#/entities/ModelProfile" },
+      "description": "Trained strategy weight profiles belonging to userId."
+    }
+  }
+}
