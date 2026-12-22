@@ -273,6 +273,72 @@
         "createdAt",
         "updatedAt"
       ]
+    },
+    "BotState": {
+      "title": "BotState",
+      "description": "Always-on Auto-Bot running flag, active watchlist, open positions, and risk settings backed up per owner.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the owner."
+        },
+        "botRunning": {
+          "type": "boolean",
+          "description": "Whether the 24x7 server Auto-Bot is turned ON."
+        },
+        "selectedSymbol": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32,
+          "pattern": "^[A-Z0-9._^=\\-]+$",
+          "description": "Currently selected chart symbol."
+        },
+        "timeframe": {
+          "type": "string",
+          "enum": ["1m", "5m", "15m", "1h", "1d"],
+          "maxLength": 4,
+          "description": "Active candlestick timeframe."
+        },
+        "watchSymbols": {
+          "type": "array",
+          "description": "Bounded list of up to 24 monitored symbols."
+        },
+        "stateJson": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 64000,
+          "description": "Serialized open positions, risk config, enabled strategies, and bot counters."
+        },
+        "clientUpdatedAt": {
+          "type": "number",
+          "description": "Epoch milliseconds when the bot snapshot was last mutated."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server update timestamp."
+        }
+      },
+      "required": [
+        "ownerId",
+        "botRunning",
+        "selectedSymbol",
+        "timeframe",
+        "watchSymbols",
+        "stateJson",
+        "clientUpdatedAt",
+        "createdAt",
+        "updatedAt"
+      ]
     }
   },
   "firestore": {
@@ -287,6 +353,10 @@
     "/users/{userId}/modelProfiles/{profileId}": {
       "schema": { "$ref": "#/entities/ModelProfile" },
       "description": "Trained strategy weight profiles belonging to userId."
+    },
+    "/users/{userId}/botStates/{stateId}": {
+      "schema": { "$ref": "#/entities/BotState" },
+      "description": "Always-on Auto-Bot state backup belonging to userId."
     }
   }
 }

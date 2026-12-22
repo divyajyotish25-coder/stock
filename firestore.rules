@@ -90,7 +90,7 @@ service cloud.firestore {
         && data.symbol is string
         && data.symbol.size() >= 1
         && data.symbol.size() <= 32
-        && data.symbol.matches('^[A-Z0-9._^\\-]+$')
+        && data.symbol.matches('^[A-Z0-9._^=\\-]+$')
         && data.name is string
         && data.name.size() >= 1
         && data.name.size() <= 80
@@ -197,6 +197,42 @@ service cloud.firestore {
         && data.updatedAt is timestamp;
     }
 
+    function isValidBotState(data, userId) {
+      return data.keys().hasAll([
+          'ownerId', 'botRunning', 'selectedSymbol', 'timeframe',
+          'watchSymbols', 'stateJson', 'clientUpdatedAt', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'botRunning', 'selectedSymbol', 'timeframe',
+          'watchSymbols', 'stateJson', 'clientUpdatedAt', 'createdAt', 'updatedAt'
+        ])
+        && data.ownerId is string
+        && data.ownerId == request.auth.uid
+        && data.ownerId == userId
+        && isValidId(data.ownerId)
+        && data.botRunning is bool
+        && data.selectedSymbol is string
+        && data.selectedSymbol.size() >= 1
+        && data.selectedSymbol.size() <= 32
+        && data.selectedSymbol.matches('^[A-Z0-9._^=\\-]+$')
+        && data.timeframe is string
+        && data.timeframe.size() <= 4
+        && data.timeframe in ['1m', '5m', '15m', '1h', '1d']
+        && data.watchSymbols is list
+        && data.watchSymbols.size() >= 1
+        && data.watchSymbols.size() <= 24
+        && data.watchSymbols[0] is string
+        && data.watchSymbols[0].size() >= 1
+        && data.watchSymbols[0].size() <= 32
+        && data.stateJson is string
+        && data.stateJson.size() >= 2
+        && data.stateJson.size() <= 64000
+        && data.clientUpdatedAt is number
+        && data.clientUpdatedAt >= 0
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
     // --- Collection Rules ---
 
     match /users/{userId} {
@@ -290,6 +326,45 @@ service cloud.firestore {
         allow delete: if isOwner(userId)
           && isValidId(userId)
           && isValidId(profileId)
+          && existing().ownerId == request.auth.uid
+          && parentPortfolioExists(userId);
+      }
+
+      match /botStates/{stateId} {
+        allow get: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(stateId)
+          && existing().ownerId == request.auth.uid
+          && parentPortfolioExists(userId);
+
+        allow list: if isOwner(userId)
+          && existing().ownerId == request.auth.uid
+          && parentPortfolioExists(userId);
+
+        allow create: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(stateId)
+          && isValidBotState(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && parentPortfolioExists(userId);
+
+        allow update: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(stateId)
+          && isValidBotState(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && parentPortfolioExists(userId)
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'botRunning', 'selectedSymbol', 'timeframe', 'watchSymbols',
+            'stateJson', 'clientUpdatedAt', 'updatedAt'
+          ]);
+
+        allow delete: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(stateId)
           && existing().ownerId == request.auth.uid
           && parentPortfolioExists(userId);
       }

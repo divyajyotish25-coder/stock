@@ -15,19 +15,28 @@ import { TradeHistoryView } from './components/TradeHistoryView';
 import { TradingChart } from './components/TradingChart';
 import { WatchlistRail } from './components/WatchlistRail';
 import { evaluateMultiAgentDesk } from './engine/agentDesk';
-import { applySlippage, calculateIndianCharges, formatInr } from './engine/indianCharges';
+import { formatInr } from './engine/indianCharges';
 import { computeAllIndicators } from './engine/indicators';
 import { trainAdaptiveStrategyModel } from './engine/modelTrainer';
 import { evaluateNewsCatalyst } from './engine/newsEngine';
-import { NSE_INSTRUMENTS, NSE_SYMBOL_MAP, STRATEGY_META } from './engine/nseCatalog';
+import { formatInstrumentPrice, NSE_INSTRUMENTS, NSE_SYMBOL_MAP, STRATEGY_META } from './engine/nseCatalog';
 import {
-  computePositionPlan,
   DEFAULT_STRATEGY_ENABLED,
   DEFAULT_STRATEGY_WEIGHTS,
   evaluateEnsembleSignal,
-  evaluatePositionTick,
   PRESET_CONFIGS,
 } from './engine/strategyEngine';
+import {
+  closeServerPositions,
+  fetchServerBotState,
+  hydrateServerBotFromSnapshot,
+  pauseServerBot,
+  placeServerManualOrder,
+  recordServerTrades,
+  resetServerBotAccount,
+  startServerBot,
+  updateServerBotConfig,
+} from './lib/botApi';
 import {
   auth,
   completeGoogleRedirectIfPending,
@@ -37,18 +46,24 @@ import {
 import {
   clearCloudTrades,
   ensureCloudPortfolio,
+  fetchCloudBotState,
   fetchCloudModelProfile,
   fetchCloudTrades,
+  loadLocalBotBackup,
   loadLocalModelProfile,
   loadLocalPortfolio,
   loadLocalTrades,
   persistCloudTrade,
+  saveCloudBotState,
   saveCloudModelProfile,
+  saveLocalBotBackup,
   saveLocalModelProfile,
   saveLocalPortfolio,
   saveLocalTrades,
   updateCloudPortfolio,
+  type SavedBotBackup,
 } from './lib/persistence';
+import type { ServerBotState } from './server/autoBotEngine';
 import type {
   BotLogEntry,
   Candle,
@@ -158,46 +173,92 @@ function AppContent() {
     }
   });
 
-  // Portfolio & Trade state
+  // Hydrate initial state from local backup so reopening the screen never flashes empty/reset state
   const initialLocal = useMemo(() => loadLocalPortfolio(), []);
+  const initialBotBackup = useMemo(() => loadLocalBotBackup(), []);
+  const initialModel = useMemo(() => loadLocalModelProfile(), []);
+
   const [startingCapital, setStartingCapital] = useState<number>(initialLocal.startingCapital);
   const [cashBalance, setCashBalance] = useState<number>(initialLocal.cashBalance);
   const [realizedPnl, setRealizedPnl] = useState<number>(initialLocal.realizedPnl);
   const [totalCharges, setTotalCharges] = useState<number>(initialLocal.totalCharges);
-  const [openPositions, setOpenPositions] = useState<OpenPosition[]>([]);
+  const [openPositions, setOpenPositions] = useState<OpenPosition[]>(
+    () => initialBotBackup?.openPositions ?? []
+  );
   const [tradeHistory, setTradeHistory] = useState<TradeRecord[]>(() => loadLocalTrades());
 
-  // Automation & Strategy state
-  const [botRunning, setBotRunning] = useState<boolean>(false);
-  const [risk, setRisk] = useState<RiskConfig>(PRESET_CONFIGS.nse_intraday.risk);
-  const [weights, setWeights] = useState<StrategyWeights>(() => {
-    const saved = loadLocalModelProfile();
-    return saved?.weights ?? { ...DEFAULT_STRATEGY_WEIGHTS };
-  });
-  const [enabledStrategies, setEnabledStrategies] = useState<StrategyEnabledMap>({
-    ...DEFAULT_STRATEGY_ENABLED,
-  });
-  const [appliedProfileName, setAppliedProfileName] = useState<string | null>(
-    () => loadLocalModelProfile()?.name ?? null
+  // Automation & Strategy state (backed by 24x7 server Auto-Bot engine + Firestore + localStorage)
+  const [botRunning, setBotRunning] = useState<boolean>(() => initialBotBackup?.botRunning ?? false);
+  const [botStartedAt, setBotStartedAt] = useState<number | null>(() => initialBotBackup?.startedAt ?? null);
+  const [botLastScanAt, setBotLastScanAt] = useState<number | null>(() => initialBotBackup?.lastScanAt ?? null);
+  const [botScanCount, setBotScanCount] = useState<number>(() => initialBotBackup?.scanCount ?? 0);
+  const [botDayKey, setBotDayKey] = useState<string>(() => initialBotBackup?.dayKey ?? '');
+  const [botDayRealizedPnl, setBotDayRealizedPnl] = useState<number>(() => initialBotBackup?.dayRealizedPnl ?? 0);
+  const [botDayTradesCount, setBotDayTradesCount] = useState<number>(() => initialBotBackup?.dayTradesCount ?? 0);
+  const [botUpdatedAt, setBotUpdatedAt] = useState<number>(() => initialBotBackup?.updatedAt ?? 0);
+  const [botBusy, setBotBusy] = useState<boolean>(false);
+  const [serverConnected, setServerConnected] = useState<boolean>(false);
+
+  const [risk, setRisk] = useState<RiskConfig>(
+    () => initialBotBackup?.risk ? { ...PRESET_CONFIGS.nse_intraday.risk, ...initialBotBackup.risk } : PRESET_CONFIGS.nse_intraday.risk
   );
-  const [consecutiveLosses, setConsecutiveLosses] = useState<number>(0);
-  const [cooldownUntil, setCooldownUntil] = useState<number>(0);
+  const [weights, setWeights] = useState<StrategyWeights>(
+    () => initialBotBackup?.weights ?? initialModel?.weights ?? { ...DEFAULT_STRATEGY_WEIGHTS }
+  );
+  const [enabledStrategies, setEnabledStrategies] = useState<StrategyEnabledMap>(
+    () => initialBotBackup?.enabledStrategies ?? { ...DEFAULT_STRATEGY_ENABLED }
+  );
+  const [appliedProfileName, setAppliedProfileName] = useState<string | null>(
+    () => initialBotBackup?.appliedProfileName ?? initialModel?.name ?? null
+  );
+  const [consecutiveLosses, setConsecutiveLosses] = useState<number>(
+    () => initialBotBackup?.consecutiveLosses ?? 0
+  );
+  const [cooldownUntil, setCooldownUntil] = useState<number>(() => initialBotBackup?.cooldownUntil ?? 0);
 
   // Model Trainer & Self-Training state
   const [isTraining, setIsTraining] = useState<boolean>(false);
   const [trainingResult, setTrainingResult] = useState<TrainingResult | null>(null);
-  const [selfTrainCycles, setSelfTrainCycles] = useState<number>(0);
+  const [selfTrainCycles, setSelfTrainCycles] = useState<number>(() => initialBotBackup?.selfTrainCycles ?? 0);
 
   // Activity Log
-  const [logs, setLogs] = useState<BotLogEntry[]>([
-    {
-      id: 'boot_1',
-      time: Date.now(),
-      module: 'SCOUT',
-      severity: 'info',
-      message: 'NSE market scanner connected. Select any stock or click Start Auto-Bot to begin automated paper trading.',
-    },
-  ]);
+  const [logs, setLogs] = useState<BotLogEntry[]>(
+    () =>
+      initialBotBackup?.logs && initialBotBackup.logs.length > 0
+        ? initialBotBackup.logs
+        : [
+            {
+              id: 'boot_1',
+              time: Date.now(),
+              module: 'SCOUT',
+              severity: 'info',
+              message:
+                'Always-on server Auto-Bot connected. Start Auto-Bot once and it keeps running 24×7 even when you close the screen.',
+            },
+          ]
+  );
+
+  // Active watchlist symbols monitored by the background server bot (up to 16)
+  const botWatchSymbols = useMemo(() => {
+    const core = [
+      'RELIANCE.NS',
+      'TCS.NS',
+      'HDFCBANK.NS',
+      'ICICIBANK.NS',
+      'INFY.NS',
+      'SBIN.NS',
+      'GC=F',
+      'CL=F',
+      'EURUSD=X',
+      selectedSymbol,
+      ...customSymbols,
+    ];
+    return Array.from(new Set(core)).slice(0, 16);
+  }, [customSymbols, selectedSymbol]);
+
+  const syncedCloudTradeIdsRef = useRef<Set<string>>(new Set());
+  const cloudHydratedRef = useRef<boolean>(false);
+  const lastCloudBotSaveRef = useRef<number>(0);
 
   const appendLog = useCallback(
     (module: BotLogEntry['module'], severity: BotLogEntry['severity'], message: string, symbol?: string) => {
@@ -216,7 +277,98 @@ function AppContent() {
     []
   );
 
-  // Subscribe to Firebase Google Auth & hydrate cloud portfolio/trades/model when signed in
+  // Apply authoritative state returned by the 24x7 server Auto-Bot engine
+  const applyServerBotState = useCallback(
+    (s: ServerBotState, syncUser: User | null = user) => {
+      setServerConnected(true);
+      setBotRunning(s.botRunning);
+      setBotStartedAt(s.startedAt);
+      setBotLastScanAt(s.lastScanAt);
+      setBotScanCount(s.scanCount);
+      setStartingCapital(s.startingCapital);
+      setCashBalance(s.cashBalance);
+      setRealizedPnl(s.realizedPnl);
+      setTotalCharges(s.totalCharges);
+      setOpenPositions(s.openPositions);
+      setTradeHistory(s.tradeHistory);
+      setRisk((prev) => ({ ...prev, ...s.risk }));
+      setWeights(s.weights);
+      setEnabledStrategies(s.enabledStrategies);
+      setAppliedProfileName(s.appliedProfileName);
+      setConsecutiveLosses(s.consecutiveLosses);
+      setCooldownUntil(s.cooldownUntil);
+      setBotDayKey(s.dayKey);
+      setBotDayRealizedPnl(s.dayRealizedPnl);
+      setBotDayTradesCount(s.dayTradesCount);
+      setSelfTrainCycles(s.selfTrainCycles);
+      setLogs(s.logs);
+      setBotUpdatedAt(s.updatedAt);
+
+      const portSnap = {
+        startingCapital: s.startingCapital,
+        cashBalance: s.cashBalance,
+        realizedPnl: s.realizedPnl,
+        totalCharges: s.totalCharges,
+        tradingMode: s.risk.tradingMode,
+      };
+      saveLocalPortfolio(portSnap);
+      saveLocalTrades(s.tradeHistory);
+      const botBackup: SavedBotBackup = {
+        botRunning: s.botRunning,
+        startedAt: s.startedAt,
+        lastScanAt: s.lastScanAt,
+        scanCount: s.scanCount,
+        selectedSymbol: s.selectedSymbol,
+        timeframe: s.timeframe,
+        watchSymbols: s.watchSymbols,
+        openPositions: s.openPositions,
+        risk: s.risk,
+        weights: s.weights,
+        enabledStrategies: s.enabledStrategies,
+        appliedProfileName: s.appliedProfileName,
+        consecutiveLosses: s.consecutiveLosses,
+        cooldownUntil: s.cooldownUntil,
+        dayKey: s.dayKey,
+        dayRealizedPnl: s.dayRealizedPnl,
+        dayTradesCount: s.dayTradesCount,
+        selfTrainCycles: s.selfTrainCycles,
+        logs: s.logs,
+        updatedAt: s.updatedAt,
+      };
+      saveLocalBotBackup(botBackup);
+
+      // Sync new background trades & portfolio changes back to Firestore when signed in with Google
+      if (syncUser && syncUser.emailVerified && cloudHydratedRef.current) {
+        for (const tr of s.tradeHistory.slice(0, 30)) {
+          if (!syncedCloudTradeIdsRef.current.has(tr.id)) {
+            syncedCloudTradeIdsRef.current.add(tr.id);
+            persistCloudTrade(syncUser.uid, { ...tr, ownerId: syncUser.uid }).catch(() => {
+              syncedCloudTradeIdsRef.current.delete(tr.id);
+            });
+          }
+        }
+        if (Date.now() - lastCloudBotSaveRef.current > 10_000) {
+          lastCloudBotSaveRef.current = Date.now();
+          updateCloudPortfolio(syncUser.uid, portSnap).catch(() => {});
+          saveCloudBotState(syncUser.uid, botBackup).catch(() => {});
+        }
+      }
+    },
+    [user]
+  );
+
+  // Restore saved symbol/timeframe from local backup on first mount only
+  useEffect(() => {
+    if (initialBotBackup?.selectedSymbol) {
+      setSelectedSymbol(initialBotBackup.selectedSymbol);
+    }
+    if (initialBotBackup?.timeframe) {
+      setTimeframe(initialBotBackup.timeframe);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Subscribe to Firebase Google Auth & reconcile Cloud Firestore + 24x7 Server Auto-Bot state
   useEffect(() => {
     void completeGoogleRedirectIfPending();
     const unsub = onAuthStateChanged(auth, async (nextUser) => {
@@ -230,47 +382,104 @@ function AppContent() {
 
       setUser(nextUser);
       setAuthReady(true);
+
       if (nextUser && nextUser.emailVerified) {
         setAuthError(null);
         try {
-          const cloudPortfolio = await ensureCloudPortfolio(
-            nextUser.uid,
-            nextUser.displayName || nextUser.email || 'NSE Trader',
-            loadLocalPortfolio()
-          );
-          setStartingCapital(cloudPortfolio.startingCapital);
-          setCashBalance(cloudPortfolio.cashBalance);
-          setRealizedPnl(cloudPortfolio.realizedPnl);
-          setTotalCharges(cloudPortfolio.totalCharges);
-          saveLocalPortfolio(cloudPortfolio);
-
-          const [cloudTrades, cloudModel] = await Promise.all([
+          const [cloudPortfolio, cloudTrades, cloudModel, cloudBot] = await Promise.all([
+            ensureCloudPortfolio(
+              nextUser.uid,
+              nextUser.displayName || nextUser.email || 'NSE Trader',
+              loadLocalPortfolio()
+            ),
             fetchCloudTrades(nextUser.uid),
             fetchCloudModelProfile(nextUser.uid),
+            fetchCloudBotState(nextUser.uid),
           ]);
-          if (cloudTrades.length > 0) {
-            setTradeHistory(cloudTrades);
-            saveLocalTrades(cloudTrades);
+
+          for (const tr of cloudTrades) syncedCloudTradeIdsRef.current.add(tr.id);
+
+          // Hydrate the server from Firestore if server is fresh (e.g. after Render cold restart)
+          const hydrated = await hydrateServerBotFromSnapshot({
+            startingCapital: cloudPortfolio.startingCapital,
+            cashBalance: cloudPortfolio.cashBalance,
+            realizedPnl: cloudPortfolio.realizedPnl,
+            totalCharges: cloudPortfolio.totalCharges,
+            botRunning: cloudBot?.botRunning,
+            openPositions: cloudBot?.openPositions,
+            selectedSymbol: cloudBot?.selectedSymbol,
+            timeframe: cloudBot?.timeframe,
+            watchSymbols: cloudBot?.watchSymbols,
+            risk: cloudBot?.risk,
+            weights: cloudBot?.weights ?? cloudModel?.weights,
+            enabledStrategies: cloudBot?.enabledStrategies,
+            appliedProfileName: cloudBot?.appliedProfileName ?? cloudModel?.name ?? null,
+            selfTrainCycles: cloudBot?.selfTrainCycles,
+            logs: cloudBot?.logs,
+            tradeHistory: cloudTrades,
+            updatedAt: cloudBot?.updatedAt ?? 0,
+          });
+
+          cloudHydratedRef.current = true;
+          if (hydrated?.state) {
+            applyServerBotState(hydrated.state, nextUser);
+            appendLog(
+              'TRAINER',
+              'success',
+              `Synced with Google account (${nextUser.displayName || nextUser.email})${hydrated.state.botRunning ? ' · 24×7 Auto-Bot active' : ''}.`
+            );
+          } else {
+            setStartingCapital(cloudPortfolio.startingCapital);
+            setCashBalance(cloudPortfolio.cashBalance);
+            setRealizedPnl(cloudPortfolio.realizedPnl);
+            setTotalCharges(cloudPortfolio.totalCharges);
+            if (cloudTrades.length > 0) setTradeHistory(cloudTrades);
+            if (cloudModel) {
+              setWeights(cloudModel.weights);
+              setAppliedProfileName(cloudModel.name);
+            }
           }
-          if (cloudModel) {
-            setWeights(cloudModel.weights);
-            setRisk((prev) => ({
-              ...prev,
-              stopLossAtrMult: cloudModel.stopLossAtrMult,
-              takeProfitRr: cloudModel.takeProfitRr,
-              minConfidence: cloudModel.minConfidence,
-            }));
-            setAppliedProfileName(cloudModel.name);
-            saveLocalModelProfile(cloudModel);
-          }
-          appendLog('TRAINER', 'success', `Google account synced (${nextUser.displayName || nextUser.email}).`);
         } catch (err) {
+          cloudHydratedRef.current = true;
           console.error('Cloud hydration error:', err);
+        }
+      } else {
+        // Guest preview: hydrate server from localStorage backup if server restarted
+        cloudHydratedRef.current = false;
+        const localPort = loadLocalPortfolio();
+        const localTrades = loadLocalTrades();
+        const localBot = loadLocalBotBackup();
+        const hydrated = await hydrateServerBotFromSnapshot({
+          startingCapital: localPort.startingCapital,
+          cashBalance: localPort.cashBalance,
+          realizedPnl: localPort.realizedPnl,
+          totalCharges: localPort.totalCharges,
+          tradeHistory: localTrades,
+          ...(localBot ?? {}),
+        });
+        if (hydrated?.state) {
+          applyServerBotState(hydrated.state, null);
         }
       }
     });
     return unsub;
-  }, [allowedEmail, appendLog]);
+  }, [allowedEmail, appendLog, applyServerBotState]);
+
+  // Poll the 24x7 Server Auto-Bot state every 5s while the screen is open (server runs 24x7 even when closed)
+  useEffect(() => {
+    if (!authReady) return;
+    let active = true;
+    const poll = async () => {
+      const res = await fetchServerBotState();
+      if (!active || !res?.state) return;
+      applyServerBotState(res.state, user);
+    };
+    const timer = setInterval(poll, 5000);
+    return () => {
+      active = false;
+      clearInterval(timer);
+    };
+  }, [applyServerBotState, authReady, user]);
 
   const handleGoogleSignIn = async () => {
     setAuthError(null);
@@ -471,7 +680,7 @@ function AppContent() {
   const dailyLossPct = startingCapital > 0 ? Math.max(0, (-(realizedPnl + unrealizedPnl) / startingCapital) * 100) : 0;
   const dailyLossTripped = dailyLossPct >= risk.maxDailyLossPct;
 
-  // Persist portfolio changes cleanly
+  // Persist portfolio & bot backup helper (used after mutations / config changes)
   const syncPortfolio = useCallback(
     (nextCash: number, nextRealized: number, nextCharges: number, nextMode = risk.tradingMode, isReset = false) => {
       const snap = {
@@ -489,289 +698,123 @@ function AppContent() {
     [risk.tradingMode, startingCapital, user]
   );
 
-  // Close a position (full or partial) and persist TradeRecord
-  const closePosition = useCallback(
-    (pos: OpenPosition, exitQty: number, rawExitPrice: number, exitReason: string) => {
-      const closeSide: OrderSide = pos.side === 'BUY' ? 'SELL' : 'BUY';
-      const inst = allInstrumentMap[pos.symbol] ?? activeInstrument;
-      const execExit = applySlippage(rawExitPrice, closeSide, risk.slippageBps, inst.tickSize);
-
-      const buyP = pos.side === 'BUY' ? pos.entryPrice : execExit;
-      const sellP = pos.side === 'BUY' ? execExit : pos.entryPrice;
-      const chargeBreak = calculateIndianCharges(buyP, sellP, exitQty, pos.productType, risk.brokerageMode);
-      const grossPnl = (sellP - buyP) * exitQty;
-      const netPnl = grossPnl - chargeBreak.totalCharges;
-
-      const record: TradeRecord = {
-        id: `tr_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
-        ownerId: user?.uid ?? 'local_paper',
-        symbol: pos.symbol,
-        name: pos.name,
-        side: pos.side,
-        productType: pos.productType,
-        quantity: exitQty,
-        entryPrice: pos.entryPrice,
-        exitPrice: execExit,
-        grossPnl: Number(grossPnl.toFixed(2)),
-        charges: chargeBreak.totalCharges,
-        netPnl: Number(netPnl.toFixed(2)),
-        exitReason,
-        primaryStrategy: pos.primaryStrategy,
-        signals: pos.signals,
-        regime: pos.regime,
-        confidence: pos.confidence,
-        entryTime: pos.entryTime,
-        exitTime: Date.now(),
-        status: 'closed',
-      };
-
-      setCashBalance((prevCash) => {
-        const nextCash = Number((prevCash + netPnl).toFixed(2));
-        setRealizedPnl((prevReal) => {
-          const nextReal = Number((prevReal + netPnl).toFixed(2));
-          setTotalCharges((prevCh) => {
-            const nextCh = Number((prevCh + chargeBreak.totalCharges).toFixed(2));
-            syncPortfolio(nextCash, nextReal, nextCh);
-            return nextCh;
-          });
-          return nextReal;
-        });
-        return nextCash;
-      });
-
-      setTradeHistory((prev) => {
-        const next = [record, ...prev];
-        saveLocalTrades(next);
-        return next;
-      });
-
-      if (user && user.emailVerified) {
-        persistCloudTrade(user.uid, record).catch((err) => console.error(err));
+  const pushConfigToServerAndCloud = useCallback(
+    async (patch: {
+      selectedSymbol?: string;
+      timeframe?: Timeframe;
+      watchSymbols?: string[];
+      risk?: RiskConfig;
+      weights?: StrategyWeights;
+      enabledStrategies?: StrategyEnabledMap;
+      appliedProfileName?: string | null;
+      selfTrainCycles?: number;
+      botRunning?: boolean;
+    }) => {
+      const res = await updateServerBotConfig(patch);
+      if (res?.state) {
+        applyServerBotState(res.state, user);
+        if (user && user.emailVerified) {
+          lastCloudBotSaveRef.current = Date.now();
+          await saveCloudBotState(user.uid, {
+            botRunning: res.state.botRunning,
+            startedAt: res.state.startedAt,
+            lastScanAt: res.state.lastScanAt,
+            scanCount: res.state.scanCount,
+            selectedSymbol: res.state.selectedSymbol,
+            timeframe: res.state.timeframe,
+            watchSymbols: res.state.watchSymbols,
+            openPositions: res.state.openPositions,
+            risk: res.state.risk,
+            weights: res.state.weights,
+            enabledStrategies: res.state.enabledStrategies,
+            appliedProfileName: res.state.appliedProfileName,
+            consecutiveLosses: res.state.consecutiveLosses,
+            cooldownUntil: res.state.cooldownUntil,
+            dayKey: res.state.dayKey,
+            dayRealizedPnl: res.state.dayRealizedPnl,
+            dayTradesCount: res.state.dayTradesCount,
+            selfTrainCycles: res.state.selfTrainCycles,
+            logs: res.state.logs,
+            updatedAt: res.state.updatedAt,
+          }).catch(() => {});
+        }
       }
-
-      if (netPnl < 0) {
-        setConsecutiveLosses((c) => {
-          const next = c + 1;
-          if (next >= risk.consecutiveLossLimit) {
-            setCooldownUntil(Date.now() + 25_000);
-            appendLog(
-              'RISK',
-              'warning',
-              `${next} consecutive losses detected. Engaging risk cooldown before next auto-entry.`
-            );
-            return 0;
-          }
-          return next;
-        });
-      } else {
-        setConsecutiveLosses(0);
-      }
-
-      appendLog(
-        'EXECUTION',
-        netPnl >= 0 ? 'success' : 'danger',
-        `${exitReason}: Closed ${exitQty} ${pos.shortName} @ ₹${execExit.toFixed(2)} | Net ${formatInr(netPnl, true)} (Charges ₹${chargeBreak.totalCharges.toFixed(2)})`,
-        pos.shortName
-      );
     },
-    [activeInstrument, appendLog, risk.consecutiveLossLimit, risk.slippageBps, syncPortfolio, user]
+    [applyServerBotState, user]
   );
 
-  // Open a new paper position
+  // Close a position via the authoritative server engine
+  const closePosition = useCallback(
+    async (pos: OpenPosition, _exitQty: number, _rawExitPrice: number, exitReason: string) => {
+      const res = await closeServerPositions({ positionId: pos.id, reason: exitReason });
+      if (res?.state) {
+        applyServerBotState(res.state, user);
+      }
+    },
+    [applyServerBotState, user]
+  );
+
+  const closeAllPositions = useCallback(async () => {
+    const res = await closeServerPositions({ closeAll: true, reason: 'Manual Square-Off All' });
+    if (res?.state) {
+      applyServerBotState(res.state, user);
+    }
+  }, [applyServerBotState, user]);
+
+  // Open a new paper position directly on the server engine (so closing the screen still protects SL/Target)
   const openNewPosition = useCallback(
-    (side: OrderSide, customQty?: number, isAuto = false) => {
-      if (side === 'SELL' && risk.productType === 'CNC') {
-        appendLog('RISK', 'warning', 'Short selling is disabled in CNC Delivery mode (NSE rule).');
-        return;
-      }
-      if (openPositions.length >= risk.maxOpenPositions) {
-        appendLog('RISK', 'warning', `Max open positions (${risk.maxOpenPositions}) reached.`);
-        return;
-      }
-      if (openPositions.some((p) => p.symbol === activeInstrument.symbol)) {
-        if (!isAuto) {
-          appendLog('RISK', 'warning', `Position already open on ${activeInstrument.shortName}.`);
-        }
-        return;
-      }
-
-      const execPrice = applySlippage(currentPrice, side, risk.slippageBps, activeInstrument.tickSize);
-      const plan = computePositionPlan({
-        equity,
-        entryPrice: execPrice,
-        side,
-        atr: latestAtr,
-        risk,
-        tickSize: activeInstrument.tickSize,
-      });
-      const qty = customQty && customQty > 0 ? customQty : plan.quantity;
-
-      const pos: OpenPosition = {
-        id: `pos_${Date.now()}`,
+    async (side: OrderSide, customQty?: number) => {
+      const data = await placeServerManualOrder({
         symbol: activeInstrument.symbol,
-        shortName: activeInstrument.shortName,
-        name: activeInstrument.name,
         side,
-        productType: risk.productType,
-        quantity: qty,
-        initialQuantity: qty,
-        entryPrice: execPrice,
-        currentPrice: execPrice,
-        stopLoss: plan.stopLoss,
-        targetPrice: plan.targetPrice,
-        partialTargetPrice: plan.partialTargetPrice,
-        partialBooked: false,
-        trailingActive: false,
-        highWaterMark: execPrice,
-        entryTime: Date.now(),
+        quantity: customQty && customQty > 0 ? customQty : undefined,
+        priceHint: currentPrice,
+        atrHint: latestAtr,
         primaryStrategy: ensembleDecision?.primaryStrategy ?? 'supertrend',
         signals: ensembleDecision?.activeSignals ?? ['supertrend'],
         regime: ensembleDecision?.regime ?? 'trending',
         confidence: ensembleDecision?.confidence ?? 70,
-        entryCharges: 0,
-      };
-
-      setOpenPositions((prev) => [pos, ...prev]);
-      appendLog(
-        'EXECUTION',
-        'info',
-        `${isAuto ? 'Auto-Bot' : 'Manual'} ${side} ${qty} ${activeInstrument.shortName} (${risk.productType}) @ ₹${execPrice.toFixed(2)} | SL ₹${plan.stopLoss.toFixed(2)} · Target ₹${plan.targetPrice.toFixed(2)}`,
-        activeInstrument.shortName
-      );
+      });
+      if (data.state) {
+        applyServerBotState(data.state, user);
+      }
+      if (data.error) {
+        appendLog('RISK', 'warning', data.error, activeInstrument.shortName);
+      }
     },
-    [
-      activeInstrument,
-      appendLog,
-      currentPrice,
-      ensembleDecision,
-      equity,
-      latestAtr,
-      openPositions,
-      risk,
-    ]
+    [activeInstrument, appendLog, applyServerBotState, currentPrice, ensembleDecision, latestAtr, user]
   );
 
-  // Real-time live tick & automated bot loop (ticks chart smoothly every 2.2s and evaluates SL/TSL/Target/Auto-Entries)
-  const botRefs = useRef({
-    botRunning,
-    dailyLossTripped,
-    cooldownUntil,
-    ensembleDecision,
-    openPositions,
-    latestAtr,
-    risk,
-    marketStatus,
-  });
-  botRefs.current = {
-    botRunning,
-    dailyLossTripped,
-    cooldownUntil,
-    ensembleDecision,
-    openPositions,
-    latestAtr,
-    risk,
-    marketStatus,
-  };
-
+  // Keep the latest real candle close synchronized with the latest real quote from Yahoo Finance (no fake ticks!)
   useEffect(() => {
-    const interval = setInterval(() => {
-      setCandles((prev) => {
-        if (prev.length < 20) return prev;
-        const last = prev[prev.length - 1];
-        const inst = NSE_SYMBOL_MAP[selectedSymbol] ?? NSE_INSTRUMENTS[0];
-        const tickVol = Math.max(inst.tickSize, last.close * (inst.typicalVolPct / 100) * 0.045);
-        // Subtle realistic micro-tick around live price so chart & P&L update smoothly in real time
-        const drift = (Math.random() - 0.492) * tickVol * 1.4;
-        const nextClose = Number(
-          Math.max(inst.tickSize * 10, Math.round((last.close + drift) / inst.tickSize) * inst.tickSize).toFixed(2)
-        );
-        const updatedLast: Candle = {
-          ...last,
-          close: nextClose,
-          high: Math.max(last.high, nextClose),
-          low: Math.min(last.low, nextClose),
-          volume: last.volume + Math.round(Math.random() * 1400 + 250),
-        };
-        const nextArr = [...prev.slice(0, -1), updatedLast];
+    const timer = setInterval(() => {
+      fetch(`/api/market/candles?symbol=${encodeURIComponent(selectedSymbol)}&interval=${encodeURIComponent(timeframe)}`)
+        .then((res) => (res.ok ? res.json() : null))
+        .then((data) => {
+          if (data && Array.isArray(data.candles) && data.candles.length >= 20) {
+            setCandles(data.candles);
+            setDataSource(data.source === 'live' ? 'live' : 'simulated');
+          }
+        })
+        .catch(() => {
+          // Retain current live candles on transient failure
+        });
+    }, 20_000);
+    return () => clearInterval(timer);
+  }, [selectedSymbol, timeframe]);
 
-        // Update quotes list for active symbol
-        setQuotes((qs) =>
-          qs.map((q) => {
-            if (q.symbol !== selectedSymbol) return q;
-            const chg = Number((nextClose - q.previousClose).toFixed(2));
-            const pct = q.previousClose > 0 ? Number(((chg / q.previousClose) * 100).toFixed(2)) : 0;
-            return { ...q, price: nextClose, change: chg, changePct: pct };
-          })
-        );
-
-        // Evaluate open positions for SL / Partial Booking / Trailing SL / Target / 3:15 PM MIS Square-Off
-        const cur = botRefs.current;
-        if (cur.openPositions.length > 0) {
-          setOpenPositions((positions) => {
-            const surviving: OpenPosition[] = [];
-            for (const pos of positions) {
-              const livePrice =
-                pos.symbol === selectedSymbol
-                  ? nextClose
-                  : Number(
-                      Math.max(
-                        0.5,
-                        pos.currentPrice + (Math.random() - 0.495) * pos.currentPrice * 0.0012
-                      ).toFixed(2)
-                    );
-
-              // Check 3:15 PM IST MIS Auto Square-Off
-              if (cur.risk.autoSquareOffMis && pos.productType === 'MIS' && cur.marketStatus?.isSquareOffWindow) {
-                closePosition(pos, pos.quantity, livePrice, '3:15 PM MIS Auto Square-Off');
-                continue;
-              }
-
-              const tickEval = evaluatePositionTick(pos, livePrice, cur.latestAtr, cur.risk);
-              if (tickEval.event === 'PARTIAL_BOOK') {
-                closePosition(pos, tickEval.exitQty, tickEval.exitPrice, 'Partial Target (50% Booked)');
-                surviving.push(tickEval.updatedPosition);
-              } else if (
-                tickEval.event === 'TARGET_HIT' ||
-                tickEval.event === 'STOP_LOSS' ||
-                tickEval.event === 'TRAILING_SL'
-              ) {
-                const reasonLabel =
-                  tickEval.event === 'TARGET_HIT'
-                    ? 'Target Hit'
-                    : tickEval.event === 'TRAILING_SL'
-                      ? 'Trailing Stop-Loss'
-                      : 'Hard Stop-Loss';
-                closePosition(pos, tickEval.exitQty, tickEval.exitPrice, reasonLabel);
-              } else {
-                surviving.push(tickEval.updatedPosition);
-              }
-            }
-            return surviving;
-          });
-        }
-
-        return nextArr;
+  // Keep server watchSymbols & selectedSymbol synced whenever user switches asset or adds/removes custom stocks
+  useEffect(() => {
+    if (!serverConnected) return;
+    const t = setTimeout(() => {
+      void updateServerBotConfig({
+        selectedSymbol,
+        timeframe,
+        watchSymbols: botWatchSymbols,
       });
-    }, 2200);
-
-    return () => clearInterval(interval);
-  }, [closePosition, selectedSymbol]);
-
-  // Auto-Bot automated entry scanner (runs every 5s when Start Auto-Bot is active)
-  useEffect(() => {
-    if (!botRunning) return;
-    const scanTimer = setInterval(() => {
-      const cur = botRefs.current;
-      if (cur.dailyLossTripped) return;
-      if (Date.now() < cur.cooldownUntil) return;
-      if (!cur.ensembleDecision || cur.ensembleDecision.action === 'HOLD') return;
-      if (cur.openPositions.length >= cur.risk.maxOpenPositions) return;
-      if (cur.openPositions.some((p) => p.symbol === selectedSymbol)) return;
-
-      openNewPosition(cur.ensembleDecision.action, undefined, true);
-    }, 5000);
-    return () => clearInterval(scanTimer);
-  }, [botRunning, openNewPosition, selectedSymbol]);
+    }, 500);
+    return () => clearTimeout(t);
+  }, [botWatchSymbols, selectedSymbol, serverConnected, timeframe]);
 
   // Run adaptive training on real historical candles + saved trade history
   const handleRunTraining = async (trainSymbol: string, trainTf: Timeframe) => {
@@ -809,15 +852,13 @@ function AppContent() {
     async (result: TrainingResult, sourceLabel = 'Manual Trainer') => {
       const profileName = `${result.symbol.replace('.NS', '')} ${result.timeframe} ${sourceLabel} (${new Date().toLocaleDateString('en-IN')})`;
       setWeights(result.recommendedWeights);
-      setRisk((prev) => ({
-        ...prev,
+      const nextRisk: RiskConfig = {
+        ...risk,
         stopLossAtrMult: result.recommendedStopLossAtrMult,
         takeProfitRr: result.recommendedTakeProfitRr,
         minConfidence: result.recommendedMinConfidence,
-      }));
-      setAppliedProfileName(profileName);
-      setTrainingResult(result);
-      setSelfTrainCycles((c) => c + 1);
+      };
+      const nextCycles = selfTrainCycles + 1;
 
       const profile = {
         id: 'active_profile',
@@ -833,15 +874,21 @@ function AppContent() {
         candlesAnalyzed: result.candlesAnalyzed,
       };
       saveLocalModelProfile(profile);
+      await pushConfigToServerAndCloud({
+        weights: result.recommendedWeights,
+        risk: nextRisk,
+        appliedProfileName: profileName,
+        selfTrainCycles: nextCycles,
+      });
       if (user && user.emailVerified) {
         await saveCloudModelProfile(user.uid, profile);
       }
-      appendLog('TRAINER', 'success', `Applied learned weights & risk guardrails (${profileName}) to live bot.`);
+      appendLog('TRAINER', 'success', `Applied learned weights & risk guardrails (${profileName}) to 24×7 bot.`);
     },
-    [appendLog, user]
+    [appendLog, pushConfigToServerAndCloud, risk, selfTrainCycles, user]
   );
 
-  // Save closed blind replay trades directly to Trade History & Firestore DB (deduplicated)
+  // Save closed blind replay trades directly to Trade History, 24x7 Server & Firestore DB (deduplicated)
   const handleRecordPlaygroundTrades = useCallback(
     (newTrades: TradeRecord[]) => {
       if (newTrades.length === 0) return;
@@ -866,8 +913,12 @@ function AppContent() {
         saveLocalTrades(next);
         return next;
       });
+      if (acceptedForCloud.length > 0) {
+        void recordServerTrades(acceptedForCloud);
+      }
       if (user && user.emailVerified && acceptedForCloud.length > 0) {
         acceptedForCloud.forEach((tr) => {
+          syncedCloudTradeIdsRef.current.add(tr.id);
           persistCloudTrade(user.uid, { ...tr, ownerId: user.uid }).catch((err) => console.error(err));
         });
       }
@@ -877,14 +928,21 @@ function AppContent() {
 
   const handleResetPaperAccount = async () => {
     const oldIds = tradeHistory.map((t) => t.id);
-    setOpenPositions([]);
-    setTradeHistory([]);
-    setStartingCapital(100000);
-    setCashBalance(100000);
-    setRealizedPnl(0);
-    setTotalCharges(0);
-    setConsecutiveLosses(0);
-    setCooldownUntil(0);
+    const res = await resetServerBotAccount();
+    if (res?.state) {
+      applyServerBotState(res.state, user);
+    } else {
+      setOpenPositions([]);
+      setTradeHistory([]);
+      setStartingCapital(100000);
+      setCashBalance(100000);
+      setRealizedPnl(0);
+      setTotalCharges(0);
+      setBotRunning(false);
+      setConsecutiveLosses(0);
+      setCooldownUntil(0);
+    }
+    syncedCloudTradeIdsRef.current.clear();
     saveLocalTrades([]);
     syncPortfolio(100000, 0, 0, risk.tradingMode, true);
     if (user && user.emailVerified && oldIds.length > 0) {
@@ -997,22 +1055,40 @@ function AppContent() {
             })}
           </nav>
 
-          {/* Zone 3: 1 Primary Action Button */}
+          {/* Zone 3: 1 Primary Action Button (Controls 24x7 Server Auto-Bot) */}
           <div className="shrink-0">
             <button
               type="button"
-              onClick={() => {
-                const next = !botRunning;
-                setBotRunning(next);
-                appendLog(
-                  'RISK',
-                  next ? 'success' : 'info',
-                  next
-                    ? `Auto-Bot started in ${risk.productType} (${risk.tradingMode}) mode with ${risk.riskPerTradePct}% risk/trade.`
-                    : 'Auto-Bot paused. Existing open positions remain protected by Stop-Loss & Target.'
-                );
+              disabled={botBusy}
+              onClick={async () => {
+                setBotBusy(true);
+                try {
+                  if (botRunning) {
+                    const res = await pauseServerBot();
+                    if (res?.state) {
+                      applyServerBotState(res.state, user);
+                    } else {
+                      setBotRunning(false);
+                    }
+                  } else {
+                    const res = await startServerBot({
+                      selectedSymbol,
+                      watchSymbols: botWatchSymbols,
+                      timeframe,
+                      risk,
+                      weights,
+                      enabledStrategies,
+                      appliedProfileName,
+                    });
+                    if (res?.state) {
+                      applyServerBotState(res.state, user);
+                    }
+                  }
+                } finally {
+                  setBotBusy(false);
+                }
               }}
-              className={`inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold rounded-md transition-colors whitespace-nowrap shrink-0 ${
+              className={`inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold rounded-md transition-colors whitespace-nowrap shrink-0 disabled:opacity-60 ${
                 botRunning
                   ? 'bg-amber-600 hover:bg-amber-500 text-white'
                   : 'bg-emerald-600 hover:bg-emerald-500 text-white'
@@ -1066,7 +1142,14 @@ function AppContent() {
               </>
             )}
             <span aria-hidden="true">·</span>
-            <span>Paper Account (Zero Real Capital Risk)</span>
+            <span
+              data-testid="server-bot-status"
+              className={botRunning ? 'text-emerald-400 font-medium' : 'text-slate-400'}
+            >
+              {botRunning
+                ? `24×7 Auto-Bot ON (${botScanCount} scans${botLastScanAt ? ` · ${new Date(botLastScanAt).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false })}` : ''})`
+                : 'Auto-Bot Paused (Paper Mode)'}
+            </span>
             <span aria-hidden="true">·</span>
             <span>
               Daily Risk Used:{' '}
@@ -1185,8 +1268,7 @@ function AppContent() {
                       <button
                         type="button"
                         onClick={() => {
-                          openPositions.forEach((p) => closePosition(p, p.quantity, p.currentPrice, 'Manual Square-Off All'));
-                          setOpenPositions([]);
+                          void closeAllPositions();
                         }}
                         className="text-xs text-rose-400 hover:text-rose-300 font-medium whitespace-nowrap"
                       >
@@ -1233,14 +1315,21 @@ function AppContent() {
                                 </td>
                                 <td className="py-2.5 px-3 text-right text-slate-200">{pos.quantity}</td>
                                 <td className="py-2.5 px-3 text-right">
-                                  <div className="text-slate-300">₹{pos.entryPrice.toFixed(2)}</div>
-                                  <div className="text-slate-100 font-semibold">₹{pos.currentPrice.toFixed(2)}</div>
+                                  <div className="text-slate-300">
+                                    {formatInstrumentPrice(pos.entryPrice, allInstrumentMap[pos.symbol] ?? activeInstrument)}
+                                  </div>
+                                  <div className="text-slate-100 font-semibold">
+                                    {formatInstrumentPrice(pos.currentPrice, allInstrumentMap[pos.symbol] ?? activeInstrument)}
+                                  </div>
                                 </td>
                                 <td className="py-2.5 px-3 text-right text-[11px]">
                                   <div className="text-rose-400">
-                                    {pos.trailingActive ? 'TSL ' : 'SL '}₹{pos.stopLoss.toFixed(2)}
+                                    {pos.trailingActive ? 'TSL ' : 'SL '}
+                                    {formatInstrumentPrice(pos.stopLoss, allInstrumentMap[pos.symbol] ?? activeInstrument)}
                                   </div>
-                                  <div className="text-emerald-400">TGT ₹{pos.targetPrice.toFixed(2)}</div>
+                                  <div className="text-emerald-400">
+                                    TGT {formatInstrumentPrice(pos.targetPrice, allInstrumentMap[pos.symbol] ?? activeInstrument)}
+                                  </div>
                                 </td>
                                 <td className={`py-2.5 px-3 text-right font-semibold ${pnl >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
                                   {formatInr(pnl, true)}
@@ -1250,8 +1339,7 @@ function AppContent() {
                                     type="button"
                                     aria-label={`Close ${pos.shortName} position`}
                                     onClick={() => {
-                                      closePosition(pos, pos.quantity, pos.currentPrice, 'Manual Exit');
-                                      setOpenPositions((prev) => prev.filter((item) => item.id !== pos.id));
+                                      void closePosition(pos, pos.quantity, pos.currentPrice, 'Manual Exit');
                                     }}
                                     className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium bg-[#182234] hover:bg-rose-900/60 text-slate-200 border border-[#2B3B55] rounded transition-colors whitespace-nowrap"
                                   >
@@ -1333,7 +1421,9 @@ function AppContent() {
               risk={risk}
               botRunning={botRunning}
               dailyLossTripped={dailyLossTripped}
-              onExecuteManualOrder={(side, qty) => openNewPosition(side, qty, false)}
+              onExecuteManualOrder={(side, qty) => {
+                void openNewPosition(side, qty);
+              }}
             />
           </div>
         )}
@@ -1364,18 +1454,24 @@ function AppContent() {
             onChangeRisk={(next) => {
               setRisk(next);
               syncPortfolio(cashBalance, realizedPnl, totalCharges, next.tradingMode);
+              void pushConfigToServerAndCloud({ risk: next });
             }}
-            onChangeWeight={(key: StrategyKey, value: number) =>
-              setWeights((prev) => ({ ...prev, [key]: value }))
-            }
-            onToggleStrategy={(key: StrategyKey) =>
-              setEnabledStrategies((prev) => ({ ...prev, [key]: !prev[key] }))
-            }
+            onChangeWeight={(key: StrategyKey, value: number) => {
+              const nextW = { ...weights, [key]: value };
+              setWeights(nextW);
+              void pushConfigToServerAndCloud({ weights: nextW });
+            }}
+            onToggleStrategy={(key: StrategyKey) => {
+              const nextE = { ...enabledStrategies, [key]: !enabledStrategies[key] };
+              setEnabledStrategies(nextE);
+              void pushConfigToServerAndCloud({ enabledStrategies: nextE });
+            }}
             onApplyPreset={(presetKey) => {
               const p = PRESET_CONFIGS[presetKey];
               setRisk({ ...p.risk });
               setWeights({ ...p.weights });
               syncPortfolio(cashBalance, realizedPnl, totalCharges, p.risk.tradingMode);
+              void pushConfigToServerAndCloud({ risk: { ...p.risk }, weights: { ...p.weights } });
               appendLog('RISK', 'info', `Applied preset: ${p.label}.`);
             }}
           />

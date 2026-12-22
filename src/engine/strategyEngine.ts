@@ -522,7 +522,8 @@ export function computePositionPlan(params: {
   marginRequired: number;
 } {
   const tick = params.tickSize ?? 0.05;
-  const roundTick = (v: number) => Number((Math.round(v / tick) * tick).toFixed(2));
+  const dec = tick < 0.001 ? 4 : tick < 0.01 ? 3 : 2;
+  const roundTick = (v: number) => Number((Math.round(v / tick) * tick).toFixed(dec));
   const safeAtr = Math.max(params.entryPrice * 0.0025, params.atr || params.entryPrice * 0.006);
   const slDist = Math.max(tick * 2, safeAtr * params.risk.stopLossAtrMult);
 
@@ -578,6 +579,8 @@ export function evaluatePositionTick(
 } {
   const isBuy = pos.side === 'BUY';
   const safeAtr = Math.max(currentPrice * 0.002, atr || currentPrice * 0.005);
+  const priceDec = currentPrice < 10 ? 4 : currentPrice < 100 ? 3 : 2;
+  const roundP = (v: number) => Number(v.toFixed(priceDec));
   let nextPos: OpenPosition = { ...pos, currentPrice };
 
   // Check Stop-Loss / Trailing SL first (conservative)
@@ -610,8 +613,8 @@ export function evaluatePositionTick(
     const bookQty = Math.floor(pos.quantity / 2);
     // 0.14% buffer covers MIS round-trip brokerage, STT, stamp duty, exchange fee & GST
     const breakevenSl = isBuy
-      ? Math.max(pos.stopLoss, Number((pos.entryPrice * 1.0014).toFixed(2)))
-      : Math.min(pos.stopLoss, Number((pos.entryPrice * 0.9986).toFixed(2)));
+      ? Math.max(pos.stopLoss, roundP(pos.entryPrice * 1.0014))
+      : Math.min(pos.stopLoss, roundP(pos.entryPrice * 0.9986));
     nextPos = {
       ...nextPos,
       quantity: pos.quantity - bookQty,
@@ -637,14 +640,14 @@ export function evaluatePositionTick(
       Math.abs((pos.partialTargetPrice - pos.entryPrice) / 1.2)
     );
     const breakevenFloor = isBuy
-      ? Number((pos.entryPrice * 1.0014).toFixed(2))
-      : Number((pos.entryPrice * 0.9986).toFixed(2));
+      ? roundP(pos.entryPrice * 1.0014)
+      : roundP(pos.entryPrice * 0.9986);
 
     if (isBuy && currentPrice > pos.highWaterMark) {
       nextPos.highWaterMark = currentPrice;
       const gain = currentPrice - pos.entryPrice;
       if (pos.partialBooked || gain >= initialSlDist) {
-        const candidateSl = Math.max(breakevenFloor, Number((currentPrice - trailDist).toFixed(2)));
+        const candidateSl = Math.max(breakevenFloor, roundP(currentPrice - trailDist));
         if (candidateSl > pos.stopLoss) {
           nextPos.stopLoss = candidateSl;
           nextPos.trailingActive = true;
@@ -654,7 +657,7 @@ export function evaluatePositionTick(
       nextPos.highWaterMark = currentPrice;
       const gain = pos.entryPrice - currentPrice;
       if (pos.partialBooked || gain >= initialSlDist) {
-        const candidateSl = Math.min(breakevenFloor, Number((currentPrice + trailDist).toFixed(2)));
+        const candidateSl = Math.min(breakevenFloor, roundP(currentPrice + trailDist));
         if (candidateSl < pos.stopLoss) {
           nextPos.stopLoss = candidateSl;
           nextPos.trailingActive = true;

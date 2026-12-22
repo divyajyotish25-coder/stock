@@ -1,10 +1,17 @@
 import express from 'express';
+import crypto from 'node:crypto';
+import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import dotenv from 'dotenv';
 import { classifyNewsHeadline, isNoiseHeadline } from './src/engine/newsEngine.ts';
 import { inferAssetClass, NSE_INSTRUMENTS, NSE_SYMBOL_MAP } from './src/engine/nseCatalog.ts';
-import type { Candle, LiveQuote, MarketNewsItem, NseInstrument, Timeframe } from './src/types/market.ts';
+import {
+  defaultIsNseOpenForEntries,
+  defaultIsNseSquareOffWindow,
+  ServerAutoBotManager,
+} from './src/server/autoBotEngine.ts';
+import type { Candle, LiveQuote, MarketNewsItem, NseInstrument, OrderSide, Timeframe, TradeRecord } from './src/types/market.ts';
 
 dotenv.config();
 
@@ -41,6 +48,201 @@ const serverBootTime = Date.now();
 let lastSelfPingAt: number | null = null;
 let keepAliveEnabled = false;
 let keepAliveIntervalMs = 780_000;
+
+// Server-side Firebase ID token verification cache (SHA-256 hash -> verified owner)
+interface VerifiedTokenEntry {
+  uid: string;
+  email: string;
+  expiresAt: number;
+}
+const tokenVerifyCache = new Map<string, VerifiedTokenEntry>();
+
+function readFirebaseWebApiKey(): string {
+  if (process.env.FIREBASE_WEB_API_KEY) return process.env.FIREBASE_WEB_API_KEY.trim();
+  try {
+    const cfgPath = path.resolve(__dirname, 'firebase-applet-config.json');
+    const raw = fs.readFileSync(cfgPath, 'utf8');
+    const parsed = JSON.parse(raw) as { apiKey?: unknown };
+    return typeof parsed.apiKey === 'string' ? parsed.apiKey.trim() : '';
+  } catch {
+    return '';
+  }
+}
+
+async function verifyFirebaseIdToken(idToken: string): Promise<{ uid: string; email: string } | null> {
+  if (!idToken || idToken.length < 40 || idToken.length > 4096) return null;
+  const hash = crypto.createHash('sha256').update(idToken).digest('hex');
+  const cached = tokenVerifyCache.get(hash);
+  if (cached && cached.expiresAt > Date.now()) {
+    return { uid: cached.uid, email: cached.email };
+  }
+  const apiKey = readFirebaseWebApiKey();
+  if (!apiKey) return null;
+  try {
+    const res = await fetch(
+      `https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=${encodeURIComponent(apiKey)}`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ idToken }),
+        signal: AbortSignal.timeout(5500),
+      }
+    );
+    if (!res.ok) return null;
+    const data = (await res.json()) as {
+      users?: Array<{ localId?: string; email?: string; emailVerified?: boolean; disabled?: boolean }>;
+    };
+    const u = data.users?.[0];
+    if (!u?.localId || u.disabled || !u.emailVerified) return null;
+    const email = (u.email || '').toLowerCase();
+    const allowedEmail = (process.env.ALLOWED_EMAIL || process.env.VITE_ALLOWED_EMAIL || '').trim().toLowerCase();
+    if (allowedEmail && email !== allowedEmail) return null;
+
+    if (tokenVerifyCache.size > 200) {
+      tokenVerifyCache.clear();
+    }
+    tokenVerifyCache.set(hash, {
+      uid: u.localId,
+      email,
+      expiresAt: Date.now() + 60_000,
+    });
+    return { uid: u.localId, email };
+  } catch {
+    return null;
+  }
+}
+
+async function resolveBotOwner(req: express.Request): Promise<{ ok: true; ownerId: string; isCloudUser: boolean } | { ok: false; status: number; error: string }> {
+  const authHeader = req.headers.authorization || '';
+  const strictAuth = process.env.VITE_REQUIRE_AUTH === 'true' || process.env.REQUIRE_AUTH === 'true';
+
+  if (authHeader.startsWith('Bearer ')) {
+    const token = authHeader.slice(7).trim();
+    const verified = await verifyFirebaseIdToken(token);
+    if (!verified) {
+      return { ok: false, status: 401, error: 'Invalid or expired Google Sign-In session. Please sign in again.' };
+    }
+    return { ok: true, ownerId: verified.uid, isCloudUser: true };
+  }
+
+  if (strictAuth) {
+    return { ok: false, status: 401, error: 'Authentication required to control the Auto-Bot.' };
+  }
+  return { ok: true, ownerId: 'local_paper', isCloudUser: false };
+}
+
+async function fetchLiveNewsItems(
+  rawSymbol: string,
+  rawFrom = '',
+  rawTo = ''
+): Promise<{ items: MarketNewsItem[]; source: 'live' | 'empty' }> {
+  if (!isAllowedMarketSymbol(rawSymbol)) return { items: [], source: 'empty' };
+  const useDateFilter = Boolean(rawFrom && rawTo);
+  const cacheKey = `${rawSymbol}:${rawFrom}:${rawTo}`;
+  const cached = newsCache.get(cacheKey);
+  if (cached && cached.expiresAt > Date.now()) {
+    return { items: cached.data.items, source: cached.data.source };
+  }
+
+  try {
+    const inst = resolveInstrument(rawSymbol);
+    const assetClass = inst.assetClass ?? inferAssetClass(rawSymbol);
+    const baseQuery =
+      assetClass === 'commodity'
+        ? `${inst.shortName} futures price market`
+        : assetClass === 'forex'
+          ? `${inst.shortName} forex exchange rate`
+          : assetClass === 'crypto'
+            ? `${inst.shortName} price market`
+            : inst.isIndex
+              ? `${inst.shortName} India stock market`
+              : `${inst.name} NSE share price`;
+    const fullQuery = useDateFilter ? `${baseQuery} after:${rawFrom} before:${rawTo}` : `${baseQuery}`;
+
+    const rssUrl = `https://news.google.com/rss/search?q=${encodeURIComponent(fullQuery)}&hl=en-IN&gl=IN&ceid=IN:en`;
+    const response = await fetch(rssUrl, {
+      headers: {
+        'User-Agent': 'Mozilla/5.0',
+        Accept: 'application/rss+xml, application/xml, text/xml, */*',
+      },
+      signal: AbortSignal.timeout(7000),
+    });
+    if (!response.ok) {
+      newsCache.set(cacheKey, { data: { items: [], source: 'empty', query: fullQuery }, expiresAt: Date.now() + 60_000 });
+      return { items: [], source: 'empty' };
+    }
+
+    const xml = await response.text();
+    const decodeXml = (s: string) =>
+      s
+        .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1')
+        .replace(/&amp;/g, '&')
+        .replace(/&lt;/g, '<')
+        .replace(/&gt;/g, '>')
+        .replace(/&quot;/g, '"')
+        .replace(/&#39;|&apos;/g, "'")
+        .replace(/&#x([0-9a-fA-F]+);/g, (_, hex: string) => String.fromCharCode(parseInt(hex, 16)))
+        .replace(/&#(\d+);/g, (_, dec: string) => String.fromCharCode(parseInt(dec, 10)))
+        .trim();
+
+    const itemMatches = xml.match(/<item>[\s\S]*?<\/item>/g) ?? [];
+    const seenTitles = new Set<string>();
+    const items: MarketNewsItem[] = [];
+
+    for (const block of itemMatches) {
+      const rawTitle = block.match(/<title>([\s\S]*?)<\/title>/)?.[1] ?? '';
+      const rawLink = block.match(/<link>([\s\S]*?)<\/link>/)?.[1] ?? '';
+      const rawPub = block.match(/<pubDate>([\s\S]*?)<\/pubDate>/)?.[1] ?? '';
+      const rawSource = block.match(/<source[^>]*>([\s\S]*?)<\/source>/)?.[1] ?? '';
+
+      let title = decodeXml(rawTitle);
+      const source = decodeXml(rawSource) || 'Market Wire';
+      if (source && title.endsWith(` - ${source}`)) {
+        title = title.slice(0, -(source.length + 3)).trim();
+      }
+      if (!title || isNoiseHeadline(title)) continue;
+      const normKey = title.toLowerCase().slice(0, 56);
+      if (seenTitles.has(normKey)) continue;
+      seenTitles.add(normKey);
+
+      const link = decodeXml(rawLink);
+      let safeUrl = '';
+      try {
+        const u = new URL(link);
+        if (u.protocol === 'https:' || u.protocol === 'http:') {
+          safeUrl = u.toString();
+        }
+      } catch {
+        safeUrl = '';
+      }
+
+      const pubMs = Date.parse(decodeXml(rawPub));
+      const publishedAt = Number.isFinite(pubMs) ? Math.floor(pubMs / 1000) : Math.floor(Date.now() / 1000);
+      const id = `news_${hashString(`${rawSymbol}-${publishedAt}-${normKey}`)}`;
+      items.push(
+        classifyNewsHeadline({
+          id,
+          symbol: rawSymbol,
+          title,
+          source,
+          url: safeUrl,
+          publishedAt,
+        })
+      );
+    }
+
+    items.sort((a, b) => b.publishedAt - a.publishedAt);
+    const topItems = items.slice(0, 35);
+    const sourceLabel: 'live' | 'empty' = topItems.length > 0 ? 'live' : 'empty';
+    newsCache.set(cacheKey, {
+      data: { items: topItems, source: sourceLabel, query: fullQuery },
+      expiresAt: Date.now() + 300_000,
+    });
+    return { items: topItems, source: sourceLabel };
+  } catch {
+    return { items: [], source: 'empty' };
+  }
+}
 
 interface RateBucket {
   count: number;
@@ -681,6 +883,25 @@ async function startServer() {
     next();
   });
 
+  // Always-on server-side 24×7 Auto-Bot Manager
+  const autoBotManager = new ServerAutoBotManager(
+    {
+      getCandles: async (symbol, timeframe) => {
+        const res = await getCandlesForSymbol(symbol, timeframe);
+        return { candles: res.candles, source: res.source };
+      },
+      getNews: async (symbol) => {
+        const res = await fetchLiveNewsItems(symbol);
+        return res.items;
+      },
+      getInstrument: (symbol) => resolveInstrument(symbol),
+      isNseOpenForEntries: (nowMs) => defaultIsNseOpenForEntries(nowMs),
+      isNseSquareOffWindow: (nowMs) => defaultIsNseSquareOffWindow(nowMs),
+    },
+    path.resolve(__dirname, '.data'),
+    20_000
+  );
+
   // Lightweight Render free-tier keep-alive & health endpoint
   app.get('/api/ping', (_req, res) => {
     res.setHeader('Cache-Control', 'no-store');
@@ -692,8 +913,204 @@ async function startServer() {
       keepAliveEnabled,
       keepAliveIntervalSec: Math.round(keepAliveIntervalMs / 1000),
       lastSelfPingAt,
+      autoBot: autoBotManager.getEngineStats(),
       timestamp: Date.now(),
     });
+  });
+
+  // Always-On Server Auto-Bot API (authenticated via Firebase ID token when signed in / strict mode)
+  app.get('/api/bot/state', async (req, res) => {
+    const authRes = await resolveBotOwner(req);
+    if (!authRes.ok) {
+      res.status(authRes.status).json({ error: authRes.error });
+      return;
+    }
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({
+      state: autoBotManager.getState(authRes.ownerId),
+      engine: autoBotManager.getEngineStats(),
+      isCloudUser: authRes.isCloudUser,
+    });
+  });
+
+  app.post('/api/bot/start', async (req, res) => {
+    const authRes = await resolveBotOwner(req);
+    if (!authRes.ok) {
+      res.status(authRes.status).json({ error: authRes.error });
+      return;
+    }
+    const body = (req.body ?? {}) as Record<string, unknown>;
+    const watchSymbols = Array.isArray(body.watchSymbols)
+      ? body.watchSymbols
+          .filter((s): s is string => typeof s === 'string')
+          .map((s) => s.trim().toUpperCase())
+          .filter((s) => isAllowedMarketSymbol(s))
+      : undefined;
+    const selectedSymbol =
+      typeof body.selectedSymbol === 'string' && isAllowedMarketSymbol(body.selectedSymbol.trim().toUpperCase())
+        ? body.selectedSymbol.trim().toUpperCase()
+        : undefined;
+    const timeframe =
+      typeof body.timeframe === 'string' && body.timeframe in ALLOWED_INTERVALS
+        ? (body.timeframe as Timeframe)
+        : undefined;
+
+    const state = autoBotManager.startBot(authRes.ownerId, {
+      selectedSymbol,
+      watchSymbols,
+      timeframe,
+      risk: typeof body.risk === 'object' && body.risk ? (body.risk as any) : undefined,
+      weights: typeof body.weights === 'object' && body.weights ? (body.weights as any) : undefined,
+      enabledStrategies:
+        typeof body.enabledStrategies === 'object' && body.enabledStrategies ? (body.enabledStrategies as any) : undefined,
+      appliedProfileName:
+        typeof body.appliedProfileName === 'string' || body.appliedProfileName === null
+          ? (body.appliedProfileName as string | null)
+          : undefined,
+    });
+    res.json({ state, engine: autoBotManager.getEngineStats() });
+  });
+
+  app.post('/api/bot/pause', async (req, res) => {
+    const authRes = await resolveBotOwner(req);
+    if (!authRes.ok) {
+      res.status(authRes.status).json({ error: authRes.error });
+      return;
+    }
+    const state = autoBotManager.pauseBot(authRes.ownerId);
+    res.json({ state, engine: autoBotManager.getEngineStats() });
+  });
+
+  app.post('/api/bot/config', async (req, res) => {
+    const authRes = await resolveBotOwner(req);
+    if (!authRes.ok) {
+      res.status(authRes.status).json({ error: authRes.error });
+      return;
+    }
+    const body = (req.body ?? {}) as Record<string, unknown>;
+    const watchSymbols = Array.isArray(body.watchSymbols)
+      ? body.watchSymbols
+          .filter((s): s is string => typeof s === 'string')
+          .map((s) => s.trim().toUpperCase())
+          .filter((s) => isAllowedMarketSymbol(s))
+      : undefined;
+    const selectedSymbol =
+      typeof body.selectedSymbol === 'string' && isAllowedMarketSymbol(body.selectedSymbol.trim().toUpperCase())
+        ? body.selectedSymbol.trim().toUpperCase()
+        : undefined;
+    const timeframe =
+      typeof body.timeframe === 'string' && body.timeframe in ALLOWED_INTERVALS
+        ? (body.timeframe as Timeframe)
+        : undefined;
+
+    const state = autoBotManager.updateConfig(authRes.ownerId, {
+      selectedSymbol,
+      watchSymbols,
+      timeframe,
+      risk: typeof body.risk === 'object' && body.risk ? (body.risk as any) : undefined,
+      weights: typeof body.weights === 'object' && body.weights ? (body.weights as any) : undefined,
+      enabledStrategies:
+        typeof body.enabledStrategies === 'object' && body.enabledStrategies ? (body.enabledStrategies as any) : undefined,
+      appliedProfileName:
+        typeof body.appliedProfileName === 'string' || body.appliedProfileName === null
+          ? (body.appliedProfileName as string | null)
+          : undefined,
+      selfTrainCycles: typeof body.selfTrainCycles === 'number' ? body.selfTrainCycles : undefined,
+    });
+    res.json({ state, engine: autoBotManager.getEngineStats() });
+  });
+
+  app.post('/api/bot/order', async (req, res) => {
+    const authRes = await resolveBotOwner(req);
+    if (!authRes.ok) {
+      res.status(authRes.status).json({ error: authRes.error });
+      return;
+    }
+    const body = (req.body ?? {}) as Record<string, unknown>;
+    const symbol = typeof body.symbol === 'string' ? body.symbol.trim().toUpperCase() : '';
+    const side: OrderSide = body.side === 'SELL' ? 'SELL' : 'BUY';
+    if (!isAllowedMarketSymbol(symbol)) {
+      res.status(400).json({ error: 'Unsupported market symbol requested.' });
+      return;
+    }
+    const result = await autoBotManager.placeManualOrder(authRes.ownerId, {
+      symbol,
+      side,
+      customQty: typeof body.quantity === 'number' ? body.quantity : undefined,
+      priceHint: typeof body.priceHint === 'number' ? body.priceHint : undefined,
+      atrHint: typeof body.atrHint === 'number' ? body.atrHint : undefined,
+      primaryStrategy: typeof body.primaryStrategy === 'string' ? (body.primaryStrategy as any) : undefined,
+      signals: Array.isArray(body.signals) ? (body.signals as any) : undefined,
+      regime:
+        body.regime === 'trending' || body.regime === 'ranging' || body.regime === 'volatile'
+          ? body.regime
+          : undefined,
+      confidence: typeof body.confidence === 'number' ? body.confidence : undefined,
+    });
+    if (!result.ok) {
+      res.status(400).json({ error: result.error, state: result.state });
+      return;
+    }
+    res.json({ state: result.state, position: result.position });
+  });
+
+  app.post('/api/bot/close', async (req, res) => {
+    const authRes = await resolveBotOwner(req);
+    if (!authRes.ok) {
+      res.status(authRes.status).json({ error: authRes.error });
+      return;
+    }
+    const body = (req.body ?? {}) as Record<string, unknown>;
+    const result = autoBotManager.closePositions(authRes.ownerId, {
+      positionId: typeof body.positionId === 'string' ? body.positionId : undefined,
+      closeAll: Boolean(body.closeAll),
+      reason: typeof body.reason === 'string' ? body.reason.slice(0, 64) : undefined,
+    });
+    res.json({ state: result.state, closed: result.closed });
+  });
+
+  app.post('/api/bot/trades/record', async (req, res) => {
+    const authRes = await resolveBotOwner(req);
+    if (!authRes.ok) {
+      res.status(authRes.status).json({ error: authRes.error });
+      return;
+    }
+    const body = (req.body ?? {}) as Record<string, unknown>;
+    const trades = Array.isArray(body.trades) ? (body.trades as TradeRecord[]).slice(0, 100) : [];
+    const safeTrades = trades.map((t) => ({ ...t, ownerId: authRes.ownerId }));
+    const result = autoBotManager.mergeTrades(authRes.ownerId, safeTrades);
+    res.json({ state: result.state, addedCount: result.addedCount });
+  });
+
+  app.post('/api/bot/hydrate', async (req, res) => {
+    const authRes = await resolveBotOwner(req);
+    if (!authRes.ok) {
+      res.status(authRes.status).json({ error: authRes.error });
+      return;
+    }
+    const body = (req.body ?? {}) as Record<string, unknown>;
+    const watchSymbols = Array.isArray(body.watchSymbols)
+      ? body.watchSymbols
+          .filter((s): s is string => typeof s === 'string')
+          .map((s) => s.trim().toUpperCase())
+          .filter((s) => isAllowedMarketSymbol(s))
+      : undefined;
+    const state = autoBotManager.hydrateFromCloud(authRes.ownerId, {
+      ...(body as Record<string, any>),
+      ownerId: authRes.ownerId,
+      watchSymbols,
+    });
+    res.json({ state, engine: autoBotManager.getEngineStats() });
+  });
+
+  app.post('/api/bot/reset', async (req, res) => {
+    const authRes = await resolveBotOwner(req);
+    if (!authRes.ok) {
+      res.status(authRes.status).json({ error: authRes.error });
+      return;
+    }
+    const state = autoBotManager.resetAccount(authRes.ownerId);
+    res.json({ state, engine: autoBotManager.getEngineStats() });
   });
 
   app.get('/api/health', (_req, res) => {
@@ -944,112 +1361,13 @@ async function startServer() {
     }
 
     try {
-      const inst = resolveInstrument(rawSymbol);
-      const assetClass = inst.assetClass ?? inferAssetClass(rawSymbol);
-      const baseQuery =
-        assetClass === 'commodity'
-          ? `${inst.shortName} futures price market`
-          : assetClass === 'forex'
-            ? `${inst.shortName} forex exchange rate`
-            : assetClass === 'crypto'
-              ? `${inst.shortName} price market`
-              : inst.isIndex
-                ? `${inst.shortName} India stock market`
-                : `${inst.name} NSE share price`;
-      const fullQuery = useDateFilter
-        ? `${baseQuery} after:${rawFrom} before:${rawTo}`
-        : `${baseQuery}`;
-
-      const rssUrl = `https://news.google.com/rss/search?q=${encodeURIComponent(fullQuery)}&hl=en-IN&gl=IN&ceid=IN:en`;
-      const response = await fetch(rssUrl, {
-        headers: {
-          'User-Agent': 'Mozilla/5.0',
-          Accept: 'application/rss+xml, application/xml, text/xml, */*',
-        },
-        signal: AbortSignal.timeout(7000),
-      });
-
-      if (!response.ok) {
-        newsCache.set(cacheKey, { data: { items: [], source: 'empty', query: fullQuery }, expiresAt: Date.now() + 60_000 });
-        res.json({ symbol: rawSymbol, from: rawFrom || null, to: rawTo || null, source: 'empty', items: [] });
-        return;
-      }
-
-      const xml = await response.text();
-      const decodeXml = (s: string) =>
-        s
-          .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1')
-          .replace(/&amp;/g, '&')
-          .replace(/&lt;/g, '<')
-          .replace(/&gt;/g, '>')
-          .replace(/&quot;/g, '"')
-          .replace(/&#39;|&apos;/g, "'")
-          .replace(/&#x([0-9a-fA-F]+);/g, (_, hex: string) => String.fromCharCode(parseInt(hex, 16)))
-          .replace(/&#(\d+);/g, (_, dec: string) => String.fromCharCode(parseInt(dec, 10)))
-          .trim();
-
-      const itemMatches = xml.match(/<item>[\s\S]*?<\/item>/g) ?? [];
-      const seenTitles = new Set<string>();
-      const items: MarketNewsItem[] = [];
-
-      for (const block of itemMatches) {
-        const rawTitle = block.match(/<title>([\s\S]*?)<\/title>/)?.[1] ?? '';
-        const rawLink = block.match(/<link>([\s\S]*?)<\/link>/)?.[1] ?? '';
-        const rawPub = block.match(/<pubDate>([\s\S]*?)<\/pubDate>/)?.[1] ?? '';
-        const rawSource = block.match(/<source[^>]*>([\s\S]*?)<\/source>/)?.[1] ?? '';
-
-        let title = decodeXml(rawTitle);
-        const source = decodeXml(rawSource) || 'Market Wire';
-        if (source && title.endsWith(` - ${source}`)) {
-          title = title.slice(0, -(source.length + 3)).trim();
-        }
-
-        if (!title || isNoiseHeadline(title)) continue;
-        const normKey = title.toLowerCase().slice(0, 56);
-        if (seenTitles.has(normKey)) continue;
-        seenTitles.add(normKey);
-
-        const link = decodeXml(rawLink);
-        let safeUrl = '';
-        try {
-          const u = new URL(link);
-          if (u.protocol === 'https:' || u.protocol === 'http:') {
-            safeUrl = u.toString();
-          }
-        } catch {
-          safeUrl = '';
-        }
-
-        const pubMs = Date.parse(decodeXml(rawPub));
-        const publishedAt = Number.isFinite(pubMs) ? Math.floor(pubMs / 1000) : Math.floor(Date.now() / 1000);
-
-        const id = `news_${hashString(`${rawSymbol}-${publishedAt}-${normKey}`)}`;
-        items.push(
-          classifyNewsHeadline({
-            id,
-            symbol: rawSymbol,
-            title,
-            source,
-            url: safeUrl,
-            publishedAt,
-          })
-        );
-      }
-
-      items.sort((a, b) => b.publishedAt - a.publishedAt);
-      const topItems = items.slice(0, 35);
-      const sourceLabel = topItems.length > 0 ? 'live' : 'empty';
-      newsCache.set(cacheKey, {
-        data: { items: topItems, source: sourceLabel, query: fullQuery },
-        expiresAt: Date.now() + 300_000,
-      });
-
+      const result = await fetchLiveNewsItems(rawSymbol, rawFrom, rawTo);
       res.json({
         symbol: rawSymbol,
         from: rawFrom || null,
         to: rawTo || null,
-        source: sourceLabel,
-        items: topItems,
+        source: result.source,
+        items: result.items,
       });
     } catch {
       res.json({
@@ -1081,6 +1399,8 @@ async function startServer() {
   const port = Number(process.env.PORT) || 3000;
   app.listen(port, '0.0.0.0', () => {
     console.log(`NiftyPulse Desk running on http://localhost:${port}`);
+    // Start 24×7 server-side Auto-Bot loop (runs independently of open browser tabs)
+    autoBotManager.startLoop();
 
     // SSRF-safe Render Free-Tier Keep-Alive Self-Ping (production only)
     const targetUrl = isProd ? getSafeKeepAliveTarget() : null;

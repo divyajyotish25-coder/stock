@@ -13,7 +13,16 @@ import {
   where,
 } from 'firebase/firestore';
 import { auth, db, handleFirestoreError, OperationType } from './firebase';
-import type { StrategyWeights, TradeRecord, TradingMode } from '../types/market';
+import type {
+  BotLogEntry,
+  OpenPosition,
+  RiskConfig,
+  StrategyEnabledMap,
+  StrategyWeights,
+  Timeframe,
+  TradeRecord,
+  TradingMode,
+} from '../types/market';
 
 export interface PortfolioSnapshot {
   startingCapital: number;
@@ -37,12 +46,36 @@ export interface SavedModelProfile {
   candlesAnalyzed: number;
 }
 
+export interface SavedBotBackup {
+  botRunning: boolean;
+  startedAt: number | null;
+  lastScanAt: number | null;
+  scanCount: number;
+  selectedSymbol: string;
+  timeframe: Timeframe;
+  watchSymbols: string[];
+  openPositions: OpenPosition[];
+  risk: RiskConfig;
+  weights: StrategyWeights;
+  enabledStrategies: StrategyEnabledMap;
+  appliedProfileName: string | null;
+  consecutiveLosses: number;
+  cooldownUntil: number;
+  dayKey: string;
+  dayRealizedPnl: number;
+  dayTradesCount: number;
+  selfTrainCycles: number;
+  logs: BotLogEntry[];
+  updatedAt: number;
+}
+
 const LOCAL_PORTFOLIO_KEY = 'nifty_pulse_portfolio_v1';
 const LOCAL_TRADES_KEY = 'nifty_pulse_trades_v1';
 const LOCAL_MODEL_KEY = 'nifty_pulse_model_v1';
+const LOCAL_BOT_KEY = 'nifty_pulse_bot_state_v1';
 
 const VALID_ID_RE = /^[a-zA-Z0-9_-]+$/;
-const VALID_SYMBOL_RE = /^[A-Z0-9._^-]+$/;
+const VALID_SYMBOL_RE = /^[A-Z0-9._^=-]+$/;
 
 function sanitizeId(raw: string): string {
   const cleaned = raw.replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 64);
@@ -118,6 +151,28 @@ export function loadLocalModelProfile(): SavedModelProfile | null {
 export function saveLocalModelProfile(profile: SavedModelProfile): void {
   try {
     localStorage.setItem(LOCAL_MODEL_KEY, JSON.stringify(profile));
+  } catch {
+    // ignore
+  }
+}
+
+export function loadLocalBotBackup(): SavedBotBackup | null {
+  try {
+    const raw = localStorage.getItem(LOCAL_BOT_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as SavedBotBackup;
+    if (parsed && typeof parsed === 'object' && typeof parsed.botRunning === 'boolean') {
+      return parsed;
+    }
+  } catch {
+    // ignore
+  }
+  return null;
+}
+
+export function saveLocalBotBackup(backup: SavedBotBackup): void {
+  try {
+    localStorage.setItem(LOCAL_BOT_KEY, JSON.stringify(backup));
   } catch {
     // ignore
   }
@@ -359,6 +414,107 @@ export async function fetchCloudModelProfile(uid: string): Promise<SavedModelPro
       maxDrawdownPct: Number(d.maxDrawdownPct),
       tradesAnalyzed: Number(d.tradesAnalyzed),
       candlesAnalyzed: Number(d.candlesAnalyzed),
+    };
+  } catch (error) {
+    handleFirestoreError(error, OperationType.GET, path);
+  }
+}
+
+export async function saveCloudBotState(uid: string, backup: SavedBotBackup): Promise<void> {
+  if (!auth.currentUser || auth.currentUser.uid !== uid) return;
+  const stateId = 'active';
+  const path = `users/${uid}/botStates/${stateId}`;
+  const ref = doc(db, 'users', uid, 'botStates', stateId);
+  const safeSelected = VALID_SYMBOL_RE.test(backup.selectedSymbol)
+    ? backup.selectedSymbol.slice(0, 32)
+    : 'RELIANCE.NS';
+  const safeWatch = (backup.watchSymbols.length > 0 ? backup.watchSymbols : [safeSelected])
+    .filter((s) => VALID_SYMBOL_RE.test(s))
+    .slice(0, 24);
+  const safeTf = ['1m', '5m', '15m', '1h', '1d'].includes(backup.timeframe) ? backup.timeframe : '5m';
+
+  const serializeCompact = (maxLogs: number, maxPositions: number) =>
+    JSON.stringify({
+      startedAt: backup.startedAt,
+      lastScanAt: backup.lastScanAt,
+      scanCount: backup.scanCount,
+      openPositions: backup.openPositions.slice(0, maxPositions),
+      risk: backup.risk,
+      weights: backup.weights,
+      enabledStrategies: backup.enabledStrategies,
+      appliedProfileName: backup.appliedProfileName,
+      consecutiveLosses: backup.consecutiveLosses,
+      cooldownUntil: backup.cooldownUntil,
+      dayKey: backup.dayKey,
+      dayRealizedPnl: backup.dayRealizedPnl,
+      dayTradesCount: backup.dayTradesCount,
+      selfTrainCycles: backup.selfTrainCycles,
+      logs: backup.logs.slice(0, maxLogs),
+    });
+
+  let compactPayload = serializeCompact(25, 12);
+  if (compactPayload.length > 63000) compactPayload = serializeCompact(10, 12);
+  if (compactPayload.length > 63000) compactPayload = serializeCompact(0, 8);
+
+  try {
+    const existing = await getDoc(ref);
+    if (existing.exists()) {
+      await updateDoc(ref, {
+        botRunning: Boolean(backup.botRunning),
+        selectedSymbol: safeSelected,
+        timeframe: safeTf,
+        watchSymbols: safeWatch,
+        stateJson: compactPayload,
+        clientUpdatedAt: Math.max(0, Math.round(backup.updatedAt)),
+        updatedAt: serverTimestamp(),
+      });
+    } else {
+      await setDoc(ref, {
+        ownerId: uid,
+        botRunning: Boolean(backup.botRunning),
+        selectedSymbol: safeSelected,
+        timeframe: safeTf,
+        watchSymbols: safeWatch,
+        stateJson: compactPayload,
+        clientUpdatedAt: Math.max(0, Math.round(backup.updatedAt)),
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+    }
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, path);
+  }
+}
+
+export async function fetchCloudBotState(uid: string): Promise<SavedBotBackup | null> {
+  if (!auth.currentUser || auth.currentUser.uid !== uid) return null;
+  const path = `users/${uid}/botStates/active`;
+  try {
+    const snap = await getDoc(doc(db, 'users', uid, 'botStates', 'active'));
+    if (!snap.exists()) return null;
+    const d = snap.data();
+    const extra = JSON.parse(String(d.stateJson || '{}')) as Partial<SavedBotBackup>;
+    return {
+      botRunning: Boolean(d.botRunning),
+      startedAt: typeof extra.startedAt === 'number' ? extra.startedAt : null,
+      lastScanAt: typeof extra.lastScanAt === 'number' ? extra.lastScanAt : null,
+      scanCount: typeof extra.scanCount === 'number' ? extra.scanCount : 0,
+      selectedSymbol: String(d.selectedSymbol || 'RELIANCE.NS'),
+      timeframe: (['1m', '5m', '15m', '1h', '1d'].includes(String(d.timeframe)) ? d.timeframe : '5m') as Timeframe,
+      watchSymbols: Array.isArray(d.watchSymbols) ? d.watchSymbols.map(String) : ['RELIANCE.NS'],
+      openPositions: Array.isArray(extra.openPositions) ? extra.openPositions : [],
+      risk: extra.risk as RiskConfig,
+      weights: extra.weights as StrategyWeights,
+      enabledStrategies: extra.enabledStrategies as StrategyEnabledMap,
+      appliedProfileName: typeof extra.appliedProfileName === 'string' ? extra.appliedProfileName : null,
+      consecutiveLosses: Number(extra.consecutiveLosses ?? 0),
+      cooldownUntil: Number(extra.cooldownUntil ?? 0),
+      dayKey: typeof extra.dayKey === 'string' ? extra.dayKey : '',
+      dayRealizedPnl: Number(extra.dayRealizedPnl ?? 0),
+      dayTradesCount: Number(extra.dayTradesCount ?? 0),
+      selfTrainCycles: Number(extra.selfTrainCycles ?? 0),
+      logs: Array.isArray(extra.logs) ? extra.logs : [],
+      updatedAt: Number(d.clientUpdatedAt ?? 0),
     };
   } catch (error) {
     handleFirestoreError(error, OperationType.GET, path);

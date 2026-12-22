@@ -18,6 +18,13 @@ interface PingResponse {
   keepAliveEnabled: boolean;
   keepAliveIntervalSec: number;
   lastSelfPingAt: number | null;
+  autoBot?: {
+    runningBots: number;
+    totalUsersTracked: number;
+    totalOpenPositions: number;
+    scanIntervalSec: number;
+    lastEngineTickAt: number | null;
+  };
   timestamp: number;
 }
 
@@ -238,13 +245,21 @@ export const SecurityDeployView: React.FC<SecurityDeployViewProps> = ({
           </div>
 
           {pingInfo && (
-            <div className="grid grid-cols-2 gap-3 text-xs font-mono tabular-nums pt-1">
+            <div className="grid grid-cols-3 gap-2.5 text-xs font-mono tabular-nums pt-1">
               <div className="bg-[#0E141F] border border-[#1C2536] rounded p-2.5">
                 <div className="text-[10px] font-sans text-slate-400">Built-In Self-Ping</div>
                 <div className="text-slate-100 mt-0.5">
                   {pingInfo.keepAliveEnabled
                     ? `Active (${Math.round(pingInfo.keepAliveIntervalSec / 60)}m)`
-                    : 'Auto-starts on Render'}
+                    : 'Auto on Render'}
+                </div>
+              </div>
+              <div className="bg-[#0E141F] border border-[#1C2536] rounded p-2.5">
+                <div className="text-[10px] font-sans text-slate-400">24×7 Server Bot</div>
+                <div className={`mt-0.5 ${(pingInfo.autoBot?.runningBots ?? 0) > 0 ? 'text-emerald-400' : 'text-slate-300'}`}>
+                  {(pingInfo.autoBot?.runningBots ?? 0) > 0
+                    ? `${pingInfo.autoBot?.runningBots} ON · ${pingInfo.autoBot?.scanIntervalSec ?? 20}s`
+                    : `Idle · ${pingInfo.autoBot?.scanIntervalSec ?? 20}s`}
                 </div>
               </div>
               <div className="bg-[#0E141F] border border-[#1C2536] rounded p-2.5">

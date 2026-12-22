@@ -54,11 +54,13 @@ test('firestore.rules enforces global default deny and all blueprint collections
   assert.match(rulesSource, /match \/users\/\{userId\}/);
   assert.match(rulesSource, /match \/trades\/\{tradeId\}/);
   assert.match(rulesSource, /match \/modelProfiles\/\{profileId\}/);
+  assert.match(rulesSource, /match \/botStates\/\{stateId\}/);
   assert.match(rulesSource, /request\.auth\.token\.email_verified == true/);
   assert.match(rulesSource, /allow update: if false;/);
   assert.ok(blueprint.firestore['/users/{userId}']);
   assert.ok(blueprint.firestore['/users/{userId}/trades/{tradeId}']);
   assert.ok(blueprint.firestore['/users/{userId}/modelProfiles/{profileId}']);
+  assert.ok(blueprint.firestore['/users/{userId}/botStates/{stateId}']);
 });
 
 test('Dirty Dozen adversarial payloads are rejected while valid payload passes', () => {
